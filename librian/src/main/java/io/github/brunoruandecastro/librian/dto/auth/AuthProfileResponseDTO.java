@@ -16,4 +16,7 @@ public class AuthProfileResponseDTO {
     private String picture;
     private boolean emailVerified;
     private boolean hasPassword;
+    private String handle;
+    private String bio;
+    private boolean publicShelf;
 }

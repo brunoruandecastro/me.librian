@@ -81,7 +81,7 @@ export default function AppFooter() {
         <div className="mt-8 pt-8 flex flex-col md:flex-row justify-between items-center gap-4">
           <div className="flex items-center gap-2 text-sm text-text-secondary">
             <AwkwardSmileIcon className="w-4 h-4 text-accent" />
-            <span>A vida é difícil, mas é mais difícil quando você é burro</span>
+            <span>A vida é difícil, mas é ainda mais difícil quando você não lê</span>
           </div>
           <div className="flex items-center gap-6 text-sm text-text-secondary">
             <span>© 2026 Librian</span>

@@ -100,13 +100,14 @@ public class BookService {
             int page,
             int size,
             BookStatus status,
+            UUID shelfId,
             String q) {
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), 50);
         String query = q != null && !q.isBlank() ? q.trim() : null;
 
         Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "updatedAt"));
-        Page<Book> result = bookRepository.searchByUser(userId, status, query, pageable);
+        Page<Book> result = bookRepository.searchByUser(userId, status, shelfId, query, pageable);
         return PageResponseDTO.from(result.map(bookMapper::toResponse));
     }
 

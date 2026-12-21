@@ -23,10 +23,16 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.server.ResponseStatusException;
 
 import io.github.brunoruandecastro.librian.config.JwtService;
+import io.github.brunoruandecastro.librian.dto.auth.AuthProfileResponseDTO;
 import io.github.brunoruandecastro.librian.dto.auth.AuthTokenResponseDTO;
+import io.github.brunoruandecastro.librian.dto.auth.ChangePasswordRequestDTO;
+import io.github.brunoruandecastro.librian.dto.auth.MagicLinkResponseDTO;
 import io.github.brunoruandecastro.librian.dto.auth.MagicLinkVerifyResponseDTO;
 import io.github.brunoruandecastro.librian.dto.auth.PasswordLoginRequestDTO;
+import io.github.brunoruandecastro.librian.dto.auth.PasswordResetConfirmRequestDTO;
+import io.github.brunoruandecastro.librian.dto.auth.PasswordResetRequestDTO;
 import io.github.brunoruandecastro.librian.dto.auth.SetPasswordRequestDTO;
+import io.github.brunoruandecastro.librian.dto.auth.UpdateProfileRequestDTO;
 import io.github.brunoruandecastro.librian.entity.MagicLinkToken;
 import io.github.brunoruandecastro.librian.entity.User;
 import io.github.brunoruandecastro.librian.repository.MagicLinkTokenRepository;
@@ -144,5 +150,105 @@ class AuthServiceTest {
                 ResponseStatusException.class,
                 () -> authService.loginWithPassword(wrongReq));
         assertEquals(HttpStatus.UNAUTHORIZED, ex.getStatusCode());
+    }
+
+    @Test
+    void updateProfileShouldRequireHandleWhenEnablingPublicShelfAndRejectDuplicateHandle() {
+        UUID userId = UUID.randomUUID();
+        User user = new User();
+        user.setId(userId);
+        user.setEmail("reader@example.com");
+        user.setName("Reader");
+
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        UpdateProfileRequestDTO publicWithoutHandle = new UpdateProfileRequestDTO();
+        publicWithoutHandle.setName("Reader");
+        publicWithoutHandle.setPublicShelf(true);
+
+        ResponseStatusException badReq = assertThrows(
+                ResponseStatusException.class,
+                () -> authService.updateProfile(userId, publicWithoutHandle));
+        assertEquals(HttpStatus.BAD_REQUEST, badReq.getStatusCode());
+
+        when(userRepository.existsByHandleIgnoreCaseAndIdNot("taken", userId)).thenReturn(true);
+        UpdateProfileRequestDTO duplicateHandle = new UpdateProfileRequestDTO();
+        duplicateHandle.setName("Reader");
+        duplicateHandle.setHandle("Taken");
+
+        ResponseStatusException conflict = assertThrows(
+                ResponseStatusException.class,
+                () -> authService.updateProfile(userId, duplicateHandle));
+        assertEquals(HttpStatus.CONFLICT, conflict.getStatusCode());
+
+        when(userRepository.existsByHandleIgnoreCaseAndIdNot("bruno", userId)).thenReturn(false);
+        UpdateProfileRequestDTO valid = new UpdateProfileRequestDTO();
+        valid.setName("Bruno");
+        valid.setHandle("Bruno");
+        valid.setBio("Leitor de ficção");
+        valid.setPublicShelf(true);
+
+        AuthProfileResponseDTO updated = authService.updateProfile(userId, valid);
+        assertEquals("bruno", updated.getHandle());
+        assertTrue(updated.isPublicShelf());
+    }
+
+    @Test
+    void changePasswordShouldVerifyCurrentPassword() {
+        UUID userId = UUID.randomUUID();
+        User user = new User();
+        user.setId(userId);
+        user.setEmail("reader@example.com");
+        user.setPasswordHash(passwordEncoder.encode("old-password"));
+
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ChangePasswordRequestDTO wrong = new ChangePasswordRequestDTO();
+        wrong.setCurrentPassword("wrong-old");
+        wrong.setNewPassword("new-password-123");
+
+        ResponseStatusException ex = assertThrows(
+                ResponseStatusException.class,
+                () -> authService.changePassword(userId, wrong));
+        assertEquals(HttpStatus.UNAUTHORIZED, ex.getStatusCode());
+
+        ChangePasswordRequestDTO valid = new ChangePasswordRequestDTO();
+        valid.setCurrentPassword("old-password");
+        valid.setNewPassword("new-password-123");
+        authService.changePassword(userId, valid);
+
+        assertTrue(passwordEncoder.matches("new-password-123", user.getPasswordHash()));
+    }
+
+    @Test
+    void passwordResetShouldReturnNeutralMessageForUnknownEmailAndConfirmValidToken() {
+        when(userRepository.findByEmail("unknown@example.com")).thenReturn(Optional.empty());
+        PasswordResetRequestDTO unknownReq = new PasswordResetRequestDTO();
+        unknownReq.setEmail("unknown@example.com");
+
+        MagicLinkResponseDTO neutral = authService.requestPasswordReset(unknownReq);
+        assertNotNull(neutral.getMessage());
+
+        User user = new User();
+        user.setId(UUID.randomUUID());
+        user.setEmail("reader@example.com");
+        MagicLinkToken token = new MagicLinkToken();
+        token.setUser(user);
+        token.setExpiresAt(Date.from(Instant.now().plusSeconds(300)));
+
+        when(magicLinkTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(token));
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(magicLinkTokenRepository.save(any(MagicLinkToken.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        PasswordResetConfirmRequestDTO confirm = new PasswordResetConfirmRequestDTO();
+        confirm.setToken("reset-token");
+        confirm.setNewPassword("brand-new-pass");
+
+        AuthTokenResponseDTO result = authService.confirmPasswordReset(confirm);
+        assertNotNull(result.getToken());
+        assertNotNull(token.getUsedAt());
+        assertTrue(passwordEncoder.matches("brand-new-pass", user.getPasswordHash()));
     }
 }

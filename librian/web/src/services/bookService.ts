@@ -95,6 +95,66 @@ export interface UserStats {
   joinDate: string;
 }
 
+export interface Shelf {
+  id: string;
+  name: string;
+  description?: string | null;
+  isPublic: boolean;
+  bookCount: number;
+  bookIds: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ShelfPayload {
+  name: string;
+  description?: string;
+  isPublic?: boolean;
+}
+
+export interface PublicBook {
+  id: string;
+  title: string;
+  author: string;
+  publisher?: string;
+  year?: number;
+  isbn?: string;
+  status: ApiBookStatus;
+  description?: string;
+  coverUrl?: string;
+  rating?: number;
+  pages?: number;
+  genre?: string;
+  language?: string;
+  readDate?: string;
+}
+
+export interface PublicShelfSummary {
+  id: string;
+  name: string;
+  description?: string | null;
+  bookCount: number;
+}
+
+export interface PublicProfile {
+  handle: string;
+  name: string;
+  picture?: string | null;
+  bio?: string | null;
+  stats: UserStats;
+  shelves: PublicShelfSummary[];
+}
+
+export interface PublicBookPage {
+  content: PublicBook[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+  first: boolean;
+  last: boolean;
+}
+
 export function mapApiStatusToUi(status: ApiBookStatus | string): UiBookStatus {
   switch (status) {
     case 'READ':
@@ -223,12 +283,14 @@ class BookService {
     page?: number
     size?: number
     status?: ApiBookStatus
+    shelfId?: string
     q?: string
   } = {}): Promise<BookPage> {
     const params = new URLSearchParams()
     params.set('page', String(options.page ?? 0))
     params.set('size', String(options.size ?? 12))
     if (options.status) params.set('status', options.status)
+    if (options.shelfId) params.set('shelfId', options.shelfId)
     if (options.q?.trim()) params.set('q', options.q.trim())
 
     const response = await fetch(`${API_BASE_URL}/books?${params.toString()}`, {
@@ -237,6 +299,108 @@ class BookService {
     });
     if (!response.ok) {
       throw new Error(await this.parseError(response, 'Erro ao buscar livros'));
+    }
+    return response.json();
+  }
+
+  async getShelves(): Promise<Shelf[]> {
+    const response = await fetch(`${API_BASE_URL}/shelves`, {
+      method: 'GET',
+      headers: await this.getAuthHeaders(),
+    });
+    if (!response.ok) {
+      throw new Error(await this.parseError(response, 'Erro ao buscar prateleiras'));
+    }
+    return response.json();
+  }
+
+  async createShelf(payload: ShelfPayload): Promise<Shelf> {
+    const response = await fetch(`${API_BASE_URL}/shelves`, {
+      method: 'POST',
+      headers: await this.getAuthHeaders(),
+      body: JSON.stringify(payload),
+    });
+    if (!response.ok) {
+      throw new Error(await this.parseError(response, 'Erro ao criar prateleira'));
+    }
+    return response.json();
+  }
+
+  async updateShelf(id: string, payload: ShelfPayload): Promise<Shelf> {
+    const response = await fetch(`${API_BASE_URL}/shelves/${id}`, {
+      method: 'PUT',
+      headers: await this.getAuthHeaders(),
+      body: JSON.stringify(payload),
+    });
+    if (!response.ok) {
+      throw new Error(await this.parseError(response, 'Erro ao atualizar prateleira'));
+    }
+    return response.json();
+  }
+
+  async deleteShelf(id: string): Promise<void> {
+    const response = await fetch(`${API_BASE_URL}/shelves/${id}`, {
+      method: 'DELETE',
+      headers: await this.getAuthHeaders(),
+    });
+    if (!response.ok) {
+      throw new Error(await this.parseError(response, 'Erro ao excluir prateleira'));
+    }
+  }
+
+  async addBookToShelf(shelfId: string, bookId: string): Promise<Shelf> {
+    const response = await fetch(`${API_BASE_URL}/shelves/${shelfId}/books/${bookId}`, {
+      method: 'POST',
+      headers: await this.getAuthHeaders(),
+    });
+    if (!response.ok) {
+      throw new Error(await this.parseError(response, 'Erro ao adicionar livro na prateleira'));
+    }
+    return response.json();
+  }
+
+  async removeBookFromShelf(shelfId: string, bookId: string): Promise<Shelf> {
+    const response = await fetch(`${API_BASE_URL}/shelves/${shelfId}/books/${bookId}`, {
+      method: 'DELETE',
+      headers: await this.getAuthHeaders(),
+    });
+    if (!response.ok) {
+      throw new Error(await this.parseError(response, 'Erro ao remover livro da prateleira'));
+    }
+    return response.json();
+  }
+
+  async getPublicProfile(handle: string): Promise<PublicProfile> {
+    const response = await fetch(`${API_BASE_URL}/public/users/${encodeURIComponent(handle)}`, {
+      method: 'GET',
+      headers: { 'Content-Type': 'application/json' },
+    });
+    if (!response.ok) {
+      throw new Error(await this.parseError(response, 'Estante pública não encontrada'));
+    }
+    return response.json();
+  }
+
+  async getPublicBooks(
+    handle: string,
+    options: { page?: number; size?: number; status?: ApiBookStatus; shelfId?: string; q?: string } = {},
+  ): Promise<PublicBookPage> {
+    const params = new URLSearchParams();
+    params.set('page', String(options.page ?? 0));
+    params.set('size', String(options.size ?? 12));
+    if (options.status) params.set('status', options.status);
+    if (options.shelfId) params.set('shelfId', options.shelfId);
+    if (options.q?.trim()) params.set('q', options.q.trim());
+
+    const response = await fetch(
+      `${API_BASE_URL}/public/users/${encodeURIComponent(handle)}/books?${params.toString()}`,
+      {
+        method: 'GET',
+        headers: { 'Content-Type': 'application/json' },
+      },
+    );
+    if (!response.ok) {
+      throw new Error(await this.parseError(response, 'Erro ao buscar livros públicos'));
     }
     return response.json();
   }

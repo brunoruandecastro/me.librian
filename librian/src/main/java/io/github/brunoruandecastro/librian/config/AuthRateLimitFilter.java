@@ -86,7 +86,7 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
     }
 
     private Integer resolveLimit(String path) {
-        if ("/auth/magic-link".equals(path)) {
+        if ("/auth/magic-link".equals(path) || "/auth/password-reset/request".equals(path)) {
             return magicLinkMaxRequests;
         }
         if ("/auth/login".equals(path)) {

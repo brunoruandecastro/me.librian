@@ -22,11 +22,15 @@ import org.springframework.web.util.UriComponentsBuilder;
 import io.github.brunoruandecastro.librian.config.JwtService;
 import io.github.brunoruandecastro.librian.dto.auth.AuthProfileResponseDTO;
 import io.github.brunoruandecastro.librian.dto.auth.AuthTokenResponseDTO;
+import io.github.brunoruandecastro.librian.dto.auth.ChangePasswordRequestDTO;
 import io.github.brunoruandecastro.librian.dto.auth.MagicLinkRequestDTO;
 import io.github.brunoruandecastro.librian.dto.auth.MagicLinkResponseDTO;
 import io.github.brunoruandecastro.librian.dto.auth.MagicLinkVerifyResponseDTO;
 import io.github.brunoruandecastro.librian.dto.auth.PasswordLoginRequestDTO;
+import io.github.brunoruandecastro.librian.dto.auth.PasswordResetConfirmRequestDTO;
+import io.github.brunoruandecastro.librian.dto.auth.PasswordResetRequestDTO;
 import io.github.brunoruandecastro.librian.dto.auth.SetPasswordRequestDTO;
+import io.github.brunoruandecastro.librian.dto.auth.UpdateProfileRequestDTO;
 import io.github.brunoruandecastro.librian.entity.MagicLinkToken;
 import io.github.brunoruandecastro.librian.entity.User;
 import io.github.brunoruandecastro.librian.repository.MagicLinkTokenRepository;
@@ -199,6 +203,99 @@ public class AuthService {
         return toProfile(user);
     }
 
+    @Transactional
+    public AuthProfileResponseDTO updateProfile(UUID userId, UpdateProfileRequestDTO request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+        user.setName(request.getName().trim());
+        user.setPicture(blankToNull(request.getPicture()));
+        user.setBio(blankToNull(request.getBio()));
+
+        String normalizedHandle = normalizeHandle(request.getHandle());
+        if (normalizedHandle != null && userRepository.existsByHandleIgnoreCaseAndIdNot(normalizedHandle, userId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Este handle já está em uso");
+        }
+        user.setHandle(normalizedHandle);
+
+        boolean wantsPublic = request.getPublicShelf() != null ? request.getPublicShelf() : user.isPublicShelf();
+        if (wantsPublic && user.getHandle() == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Defina um handle antes de tornar sua estante pública");
+        }
+        user.setPublicShelf(wantsPublic);
+
+        return toProfile(userRepository.save(user));
+    }
+
+    @Transactional
+    public void changePassword(UUID userId, ChangePasswordRequestDTO request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+        if (user.hasPassword()) {
+            if (request.getCurrentPassword() == null
+                    || !passwordEncoder.matches(request.getCurrentPassword(), user.getPasswordHash())) {
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Senha atual incorreta");
+            }
+        }
+
+        user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        userRepository.save(user);
+    }
+
+    @Transactional
+    public MagicLinkResponseDTO requestPasswordReset(PasswordResetRequestDTO request) {
+        String email = request.getEmail().trim().toLowerCase();
+        String neutralMessage = "Se o email existir, enviamos um link para redefinir sua senha.";
+
+        User user = userRepository.findByEmail(email).orElse(null);
+        if (user == null) {
+            return new MagicLinkResponseDTO(neutralMessage, null);
+        }
+
+        String rawToken = generateRawToken();
+        MagicLinkToken token = new MagicLinkToken();
+        token.setUser(user);
+        token.setTokenHash(hashToken(rawToken));
+        token.setExpiresAt(Date.from(Instant.now().plusSeconds(magicLinkExpirationMinutes * 60)));
+        magicLinkTokenRepository.save(token);
+
+        String resetUrl = UriComponentsBuilder
+                .fromUriString(frontendUrl)
+                .path("/auth/reset-password")
+                .queryParam("token", rawToken)
+                .build()
+                .toUriString();
+
+        magicLinkMailService.sendPasswordReset(email, resetUrl);
+
+        return new MagicLinkResponseDTO(
+                neutralMessage,
+                magicLinkMailService.isExposeInResponse() ? resetUrl : null);
+    }
+
+    @Transactional
+    public AuthTokenResponseDTO confirmPasswordReset(PasswordResetConfirmRequestDTO request) {
+        MagicLinkToken token = magicLinkTokenRepository.findByTokenHash(hashToken(request.getToken()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Link de redefinição inválido"));
+
+        if (token.isUsed() || token.isExpired()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Link expirado ou já utilizado");
+        }
+
+        User user = token.getUser();
+        user.setEmailVerified(true);
+        user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        token.setUsedAt(new Date());
+        userRepository.save(user);
+        magicLinkTokenRepository.save(token);
+
+        String jwt = jwtService.generateToken(user.getId(), user.getEmail());
+        return new AuthTokenResponseDTO(jwt, toProfile(user));
+    }
+
     @Scheduled(fixedDelayString = "${librian.magic-link.cleanup-interval-ms:3600000}")
     @Transactional
     public void purgeExpiredMagicLinks() {
@@ -215,7 +312,21 @@ public class AuthService {
                 user.getName(),
                 user.getPicture(),
                 user.isEmailVerified(),
-                user.hasPassword());
+                user.hasPassword(),
+                user.getHandle(),
+                user.getBio(),
+                user.isPublicShelf());
+    }
+
+    private static String normalizeHandle(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        return raw.trim().toLowerCase();
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     private String generateRawToken() {

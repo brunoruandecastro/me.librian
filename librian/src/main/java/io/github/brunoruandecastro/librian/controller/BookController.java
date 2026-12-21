@@ -83,8 +83,9 @@ public class BookController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "12") int size,
             @RequestParam(required = false) BookStatus status,
+            @RequestParam(required = false) UUID shelfId,
             @RequestParam(required = false) String q) {
         return ResponseEntity.ok(
-                bookService.getBooksPage(SecurityUtils.currentUserId(), page, size, status, q));
+                bookService.getBooksPage(SecurityUtils.currentUserId(), page, size, status, shelfId, q));
     }
 }

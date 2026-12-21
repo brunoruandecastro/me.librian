@@ -11,4 +11,8 @@ import io.github.brunoruandecastro.librian.entity.User;
 @Repository
 public interface UserRepository extends JpaRepository<User, UUID> {
     Optional<User> findByEmail(String email);
+
+    Optional<User> findByHandleIgnoreCase(String handle);
+
+    boolean existsByHandleIgnoreCaseAndIdNot(String handle, UUID id);
 }

@@ -32,8 +32,16 @@ public class MagicLinkMailService {
     }
 
     public void sendMagicLink(String email, String magicLinkUrl) {
+        sendEmail(email, "Seu acesso ao Librian", buildBody(magicLinkUrl), magicLinkUrl, "magic link");
+    }
+
+    public void sendPasswordReset(String email, String resetUrl) {
+        sendEmail(email, "Redefinição de senha — Librian", buildResetBody(resetUrl), resetUrl, "password reset");
+    }
+
+    private void sendEmail(String email, String subject, String htmlBody, String url, String kind) {
         if (!mailEnabled) {
-            log.info("Mail disabled. Magic link for {}: {}", email, magicLinkUrl);
+            log.info("Mail disabled. {} link for {}: {}", kind, email, url);
             return;
         }
 
@@ -42,20 +50,36 @@ public class MagicLinkMailService {
             MimeMessageHelper helper = new MimeMessageHelper(message, "UTF-8");
             helper.setFrom(mailFrom);
             helper.setTo(email);
-            helper.setSubject("Seu acesso ao Librian");
-            helper.setText(buildBody(magicLinkUrl), true);
+            helper.setSubject(subject);
+            helper.setText(htmlBody, true);
             mailSender.send(message);
-            log.info("Magic link email sent to {}", email);
+            log.info("{} email sent to {}", kind, email);
         } catch (Exception e) {
-            log.error("Failed to send magic link email to {}", email, e);
+            log.error("Failed to send {} email to {}", kind, email, e);
             throw new ResponseStatusException(
                     HttpStatus.BAD_GATEWAY,
-                    "Não foi possível enviar o email de acesso. Tente novamente em instantes.");
+                    "Não foi possível enviar o email. Tente novamente em instantes.");
         }
     }
 
     public boolean isExposeInResponse() {
         return exposeInResponse;
+    }
+
+    private String buildResetBody(String resetUrl) {
+        return """
+                <div style="font-family: Georgia, serif; line-height: 1.6; color: #1a1208;">
+                  <h2 style="margin-bottom: 8px;">Librian</h2>
+                  <p>Recebemos um pedido para redefinir a senha da sua conta:</p>
+                  <p style="margin: 24px 0;">
+                    <a href="%s" style="background:#d4a574;color:#1a1208;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:700;">
+                      Redefinir senha
+                    </a>
+                  </p>
+                  <p style="font-size: 13px; color: #666;">Ou copie e cole no navegador:<br>%s</p>
+                  <p style="font-size: 13px; color: #666;">Se você não solicitou, ignore este email — sua senha atual permanece inalterada.</p>
+                </div>
+                """.formatted(resetUrl, resetUrl);
     }
 
     private String buildBody(String magicLinkUrl) {

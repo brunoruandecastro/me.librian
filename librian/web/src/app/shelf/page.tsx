@@ -18,7 +18,7 @@ import {
   SuccessIcon,
 } from '@/lib/icons'
 import { BOOK_STATUS_OPTIONS, spineColor, statusLabel } from '@/lib/bookStatus'
-import { ApiBookStatus, Book, BookPage, bookService } from '@/services/bookService'
+import { ApiBookStatus, Book, BookPage, bookService, Shelf } from '@/services/bookService'
 
 type DialogState = {
   title: string
@@ -46,10 +46,25 @@ function ShelfPageContent() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [filter, setFilter] = useState<StatusFilter>('ALL')
+  const [shelves, setShelves] = useState<Shelf[]>([])
+  const [activeShelfId, setActiveShelfId] = useState<string | null>(null)
+  const [shelfModal, setShelfModal] = useState<{ mode: 'create' | 'edit'; shelf?: Shelf } | null>(null)
+  const [shelfName, setShelfName] = useState('')
+  const [shelfDesc, setShelfDesc] = useState('')
+  const [shelfPublic, setShelfPublic] = useState(true)
+  const [assigningBook, setAssigningBook] = useState<Book | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<Book | null>(null)
   const [editingBook, setEditingBook] = useState<Book | null>(null)
   const [dialog, setDialog] = useState<DialogState | null>(null)
+
+  const loadShelves = useCallback(async () => {
+    try {
+      setShelves(await bookService.getShelves())
+    } catch {
+      setShelves([])
+    }
+  }, [])
 
   const loadBooks = useCallback(async () => {
     try {
@@ -59,6 +74,7 @@ function ShelfPageContent() {
         page,
         size: PAGE_SIZE,
         status: filter === 'ALL' ? undefined : filter,
+        shelfId: activeShelfId || undefined,
         q: query || undefined,
       })
       setBooks(result.content)
@@ -74,15 +90,97 @@ function ShelfPageContent() {
     } finally {
       setLoading(false)
     }
-  }, [page, filter, query])
+  }, [page, filter, activeShelfId, query])
+
+  useEffect(() => {
+    loadShelves()
+  }, [loadShelves])
 
   useEffect(() => {
     setPage(0)
-  }, [filter, query])
+  }, [filter, activeShelfId, query])
 
   useEffect(() => {
     loadBooks()
   }, [loadBooks])
+
+  const openCreateShelfModal = () => {
+    setShelfName('')
+    setShelfDesc('')
+    setShelfPublic(true)
+    setShelfModal({ mode: 'create' })
+  }
+
+  const openEditShelfModal = (shelf: Shelf) => {
+    setShelfName(shelf.name)
+    setShelfDesc(shelf.description || '')
+    setShelfPublic(shelf.isPublic)
+    setShelfModal({ mode: 'edit', shelf })
+  }
+
+  const handleSaveShelf = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!shelfModal || !shelfName.trim()) return
+    try {
+      if (shelfModal.mode === 'create') {
+        await bookService.createShelf({
+          name: shelfName.trim(),
+          description: shelfDesc.trim() || undefined,
+          isPublic: shelfPublic,
+        })
+      } else if (shelfModal.shelf) {
+        await bookService.updateShelf(shelfModal.shelf.id, {
+          name: shelfName.trim(),
+          description: shelfDesc.trim() || undefined,
+          isPublic: shelfPublic,
+        })
+      }
+      setShelfModal(null)
+      await loadShelves()
+    } catch (err) {
+      setDialog({
+        tone: 'error',
+        title: 'Erro na prateleira',
+        message: err instanceof Error ? err.message : 'Não foi possível salvar a prateleira.',
+      })
+    }
+  }
+
+  const handleDeleteShelf = async (shelf: Shelf) => {
+    try {
+      await bookService.deleteShelf(shelf.id)
+      if (activeShelfId === shelf.id) {
+        setActiveShelfId(null)
+      }
+      setShelfModal(null)
+      await loadShelves()
+    } catch (err) {
+      setDialog({
+        tone: 'error',
+        title: 'Erro ao excluir prateleira',
+        message: err instanceof Error ? err.message : 'Não foi possível excluir a prateleira.',
+      })
+    }
+  }
+
+  const handleToggleBookInShelf = async (shelf: Shelf, book: Book) => {
+    const isMember = shelf.bookIds.includes(book.id)
+    try {
+      const updated = isMember
+        ? await bookService.removeBookFromShelf(shelf.id, book.id)
+        : await bookService.addBookToShelf(shelf.id, book.id)
+      setShelves((prev) => prev.map((s) => (s.id === updated.id ? updated : s)))
+      if (activeShelfId === shelf.id) {
+        await loadBooks()
+      }
+    } catch (err) {
+      setDialog({
+        tone: 'error',
+        title: 'Erro ao atualizar prateleira',
+        message: err instanceof Error ? err.message : 'Não foi possível atualizar o vínculo.',
+      })
+    }
+  }
 
   const handlePageChange = (nextPage: number) => {
     setPage(nextPage)
@@ -249,6 +347,47 @@ function ShelfPageContent() {
           <BookXlsxActions bookCount={pageMeta.totalElements} onImported={loadBooks} />
         </div>
 
+        <div className="mb-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs uppercase tracking-[0.16em] text-[var(--text-muted)]">
+              <ShelfIcon className="h-3.5 w-3.5 text-[var(--accent)]" />
+              Prateleiras personalizadas
+            </div>
+            <button
+              type="button"
+              onClick={openCreateShelfModal}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--accent)]/40 bg-[var(--accent-muted)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-light)] transition hover:bg-[var(--accent)]/25"
+            >
+              <AddBookIcon className="h-3.5 w-3.5" />
+              Nova prateleira
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <FilterChip
+              active={activeShelfId === null}
+              onClick={() => setActiveShelfId(null)}
+              label="Todas as prateleiras"
+            />
+            {shelves.map((shelf) => (
+              <div key={shelf.id} className="inline-flex items-center gap-1">
+                <FilterChip
+                  active={activeShelfId === shelf.id}
+                  onClick={() => setActiveShelfId(shelf.id)}
+                  label={`${shelf.name} (${shelf.bookCount})`}
+                />
+                <button
+                  type="button"
+                  onClick={() => openEditShelfModal(shelf)}
+                  title={`Editar ${shelf.name}`}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[var(--border)] text-[var(--text-muted)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                >
+                  <EditIcon className="h-3 w-3" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+
         <div className="mb-6 flex flex-wrap gap-2">
           <FilterChip active={filter === 'ALL'} onClick={() => setFilter('ALL')} label="Todos" />
           {BOOK_STATUS_OPTIONS.map((option) => (
@@ -321,6 +460,15 @@ function ShelfPageContent() {
                   </select>
 
                   <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={busyId === book.id}
+                      onClick={() => setAssigningBook(book)}
+                      className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-50"
+                      title="Organizar em prateleiras"
+                    >
+                      <ShelfIcon className="h-4 w-4" />
+                    </button>
                     <button
                       type="button"
                       disabled={busyId === book.id}
@@ -406,6 +554,146 @@ function ShelfPageContent() {
           onConfirm={() => setDialog(null)}
           icon
         />
+      )}
+
+      {shelfModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 px-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setShelfModal(null)}
+        >
+          <form
+            onSubmit={handleSaveShelf}
+            className="relative w-full max-w-md rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-xl font-semibold text-[var(--text-primary)]">
+                {shelfModal.mode === 'create' ? 'Nova prateleira' : 'Editar prateleira'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShelfModal(null)}
+                className="rounded-lg p-1 text-[var(--text-muted)] hover:bg-[var(--hover)]"
+                aria-label="Fechar"
+              >
+                <CloseIcon className="h-5 w-5" />
+              </button>
+            </div>
+            <div>
+              <label className="field-label" htmlFor="shelf-name">Nome</label>
+              <input
+                id="shelf-name"
+                type="text"
+                value={shelfName}
+                onChange={(e) => setShelfName(e.target.value)}
+                placeholder="ex: Ficção científica, Favoritos"
+                required
+                maxLength={80}
+                className="field-input"
+              />
+            </div>
+            <div>
+              <label className="field-label" htmlFor="shelf-desc">Descrição (opcional)</label>
+              <textarea
+                id="shelf-desc"
+                value={shelfDesc}
+                onChange={(e) => setShelfDesc(e.target.value)}
+                rows={2}
+                maxLength={500}
+                className="field-input"
+              />
+            </div>
+            <label className="flex items-center gap-2.5 text-sm text-[var(--text-secondary)] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={shelfPublic}
+                onChange={(e) => setShelfPublic(e.target.checked)}
+                className="h-4 w-4 accent-[var(--accent)]"
+              />
+              Visível na minha estante pública
+            </label>
+            <div className="flex items-center gap-2 pt-2">
+              {shelfModal.mode === 'edit' && shelfModal.shelf && (
+                <button
+                  type="button"
+                  onClick={() => handleDeleteShelf(shelfModal.shelf!)}
+                  className="rounded-xl border border-[var(--danger)]/40 px-4 py-2.5 text-sm font-semibold text-[var(--danger)] hover:bg-[var(--danger-light)]"
+                >
+                  Excluir
+                </button>
+              )}
+              <button type="submit" className="btn-primary flex-1">
+                Salvar
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {assigningBook && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 px-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setAssigningBook(null)}
+        >
+          <div
+            className="relative w-full max-w-md rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-lg font-semibold text-[var(--text-primary)]">Prateleiras</h3>
+                <p className="text-xs text-[var(--text-secondary)] truncate max-w-xs">{assigningBook.title}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAssigningBook(null)}
+                className="rounded-lg p-1 text-[var(--text-muted)] hover:bg-[var(--hover)]"
+                aria-label="Fechar"
+              >
+                <CloseIcon className="h-5 w-5" />
+              </button>
+            </div>
+            {shelves.length === 0 ? (
+              <div className="py-4 text-center space-y-3">
+                <p className="text-sm text-[var(--text-secondary)]">Você ainda não criou nenhuma prateleira.</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAssigningBook(null)
+                    openCreateShelfModal()
+                  }}
+                  className="rounded-xl bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[#1a1208]"
+                >
+                  Criar primeira prateleira
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-2 max-h-64 overflow-y-auto">
+                {shelves.map((shelf) => {
+                  const checked = shelf.bookIds.includes(assigningBook.id)
+                  return (
+                    <label
+                      key={shelf.id}
+                      className="flex items-center justify-between rounded-xl border border-[var(--border)] px-3.5 py-2.5 cursor-pointer hover:border-[var(--accent)]/40"
+                    >
+                      <span className="text-sm text-[var(--text-primary)]">{shelf.name}</span>
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => handleToggleBookInShelf(shelf, assigningBook)}
+                        className="h-4 w-4 accent-[var(--accent)]"
+                      />
+                    </label>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        </div>
       )}
     </>
   )

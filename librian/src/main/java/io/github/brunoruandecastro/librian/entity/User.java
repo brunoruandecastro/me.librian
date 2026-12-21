@@ -45,6 +45,15 @@ public class User {
 
     private String picture;
 
+    @Column(length = 40)
+    private String handle;
+
+    @Column(length = 500)
+    private String bio;
+
+    @Column(name = "public_shelf", nullable = false)
+    private boolean publicShelf = false;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Date createdAt;
 
