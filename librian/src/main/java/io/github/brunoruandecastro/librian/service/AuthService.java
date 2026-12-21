@@ -3,9 +3,14 @@ package io.github.brunoruandecastro.librian.service;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.Date;
 import java.util.HexFormat;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 import org.slf4j.Logger;
@@ -40,6 +45,13 @@ import io.github.brunoruandecastro.librian.repository.UserRepository;
 public class AuthService {
 
     private static final Logger log = LoggerFactory.getLogger(AuthService.class);
+    static final long HANDLE_COOLDOWN_DAYS = 14L;
+    private static final Set<String> RESERVED_HANDLES = Set.of(
+            "admin", "administrator", "api", "auth", "book", "books", "config",
+            "help", "home", "librian", "login", "logout", "me", "privacy",
+            "profile", "public", "register", "root", "search", "settings",
+            "shelf", "shelves", "signup", "support", "system", "terms", "u",
+            "user", "users");
 
     private final UserRepository userRepository;
     private final MagicLinkTokenRepository magicLinkTokenRepository;
@@ -212,11 +224,57 @@ public class AuthService {
         user.setPicture(blankToNull(request.getPicture()));
         user.setBio(blankToNull(request.getBio()));
 
+        String currentHandle = user.getHandle();
         String normalizedHandle = normalizeHandle(request.getHandle());
-        if (normalizedHandle != null && userRepository.existsByHandleIgnoreCaseAndIdNot(normalizedHandle, userId)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Este handle já está em uso");
+        boolean handleChanged = !Objects.equals(
+                currentHandle != null ? currentHandle.toLowerCase() : null,
+                normalizedHandle);
+
+        if (handleChanged) {
+            Date now = new Date();
+            if (normalizedHandle != null) {
+                if (RESERVED_HANDLES.contains(normalizedHandle)) {
+                    throw new ResponseStatusException(
+                            HttpStatus.BAD_REQUEST,
+                            "Este handle é reservado pelo sistema");
+                }
+                if (userRepository.existsByHandleIgnoreCaseAndIdNot(normalizedHandle, userId)
+                        || userRepository.existsByPreviousHandleIgnoreCaseAndPreviousHandleReservedUntilAfterAndIdNot(
+                                normalizedHandle, now, userId)) {
+                    throw new ResponseStatusException(
+                            HttpStatus.CONFLICT,
+                            "Este handle já está em uso ou temporariamente reservado");
+                }
+            }
+
+            if (currentHandle != null) {
+                boolean isRevertingToReservedPrevious = normalizedHandle != null
+                        && user.getPreviousHandle() != null
+                        && normalizedHandle.equalsIgnoreCase(user.getPreviousHandle())
+                        && user.getPreviousHandleReservedUntil() != null
+                        && user.getPreviousHandleReservedUntil().after(now);
+
+                if (!isRevertingToReservedPrevious && user.getHandleChangedAt() != null) {
+                    Instant availableAt = user.getHandleChangedAt().toInstant()
+                            .plus(Duration.ofDays(HANDLE_COOLDOWN_DAYS));
+                    if (availableAt.isAfter(now.toInstant())) {
+                        String formattedDate = availableAt.atZone(ZoneOffset.UTC)
+                                .toLocalDate()
+                                .format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+                        throw new ResponseStatusException(
+                                HttpStatus.TOO_MANY_REQUESTS,
+                                "Você só pode alterar seu handle novamente a partir de " + formattedDate);
+                    }
+                }
+
+                user.setPreviousHandle(currentHandle);
+                user.setPreviousHandleReservedUntil(
+                        Date.from(now.toInstant().plus(Duration.ofDays(HANDLE_COOLDOWN_DAYS))));
+                user.setHandleChangedAt(now);
+            }
+
+            user.setHandle(normalizedHandle);
         }
-        user.setHandle(normalizedHandle);
 
         boolean wantsPublic = request.getPublicShelf() != null ? request.getPublicShelf() : user.isPublicShelf();
         if (wantsPublic && user.getHandle() == null) {
@@ -306,6 +364,21 @@ public class AuthService {
     }
 
     private AuthProfileResponseDTO toProfile(User user) {
+        Date now = new Date();
+        Date handleChangeAvailableAt = null;
+        if (user.getHandleChangedAt() != null) {
+            Instant available = user.getHandleChangedAt().toInstant()
+                    .plus(Duration.ofDays(HANDLE_COOLDOWN_DAYS));
+            if (available.isAfter(now.toInstant())) {
+                handleChangeAvailableAt = Date.from(available);
+            }
+        }
+        String reservedPreviousHandle = user.getPreviousHandle() != null
+                && user.getPreviousHandleReservedUntil() != null
+                && user.getPreviousHandleReservedUntil().after(now)
+                        ? user.getPreviousHandle()
+                        : null;
+
         return new AuthProfileResponseDTO(
                 user.getId(),
                 user.getEmail(),
@@ -315,7 +388,9 @@ public class AuthService {
                 user.hasPassword(),
                 user.getHandle(),
                 user.getBio(),
-                user.isPublicShelf());
+                user.isPublicShelf(),
+                handleChangeAvailableAt,
+                reservedPreviousHandle);
     }
 
     private static String normalizeHandle(String raw) {

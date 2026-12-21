@@ -48,6 +48,15 @@ public class User {
     @Column(length = 40)
     private String handle;
 
+    @Column(name = "handle_changed_at")
+    private Date handleChangedAt;
+
+    @Column(name = "previous_handle", length = 40)
+    private String previousHandle;
+
+    @Column(name = "previous_handle_reserved_until")
+    private Date previousHandleReservedUntil;
+
     @Column(length = 500)
     private String bio;
 

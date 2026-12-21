@@ -195,6 +195,54 @@ class AuthServiceTest {
     }
 
     @Test
+    void updateProfileShouldEnforce14DayHandleCooldownReservePreviousAndAllowRevert() {
+        UUID userId = UUID.randomUUID();
+        User user = new User();
+        user.setId(userId);
+        user.setEmail("reader@example.com");
+        user.setName("Bruno");
+        user.setHandle("bruno-inicial");
+
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        // Reserved system handle should fail
+        UpdateProfileRequestDTO reservedReq = new UpdateProfileRequestDTO();
+        reservedReq.setName("Bruno");
+        reservedReq.setHandle("admin");
+        ResponseStatusException reservedEx = assertThrows(
+                ResponseStatusException.class,
+                () -> authService.updateProfile(userId, reservedReq));
+        assertEquals(HttpStatus.BAD_REQUEST, reservedEx.getStatusCode());
+
+        // First change of an existing handle succeeds and reserves previous handle for 14 days
+        UpdateProfileRequestDTO changeReq = new UpdateProfileRequestDTO();
+        changeReq.setName("Bruno");
+        changeReq.setHandle("bruno-novo");
+        AuthProfileResponseDTO changed = authService.updateProfile(userId, changeReq);
+        assertEquals("bruno-novo", changed.getHandle());
+        assertEquals("bruno-inicial", changed.getPreviousHandle());
+        assertNotNull(changed.getHandleChangeAvailableAt());
+
+        // Immediate second change to another new handle is blocked by 14-day cooldown
+        UpdateProfileRequestDTO secondChangeReq = new UpdateProfileRequestDTO();
+        secondChangeReq.setName("Bruno");
+        secondChangeReq.setHandle("bruno-terceiro");
+        ResponseStatusException cooldownEx = assertThrows(
+                ResponseStatusException.class,
+                () -> authService.updateProfile(userId, secondChangeReq));
+        assertEquals(HttpStatus.TOO_MANY_REQUESTS, cooldownEx.getStatusCode());
+
+        // Reverting back to own reserved previous handle is allowed within 14 days
+        UpdateProfileRequestDTO revertReq = new UpdateProfileRequestDTO();
+        revertReq.setName("Bruno");
+        revertReq.setHandle("bruno-inicial");
+        AuthProfileResponseDTO reverted = authService.updateProfile(userId, revertReq);
+        assertEquals("bruno-inicial", reverted.getHandle());
+        assertEquals("bruno-novo", reverted.getPreviousHandle());
+    }
+
+    @Test
     void changePasswordShouldVerifyCurrentPassword() {
         UUID userId = UUID.randomUUID();
         User user = new User();

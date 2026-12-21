@@ -13,6 +13,8 @@ export interface User {
   handle?: string | null
   bio?: string | null
   publicShelf?: boolean
+  handleChangeAvailableAt?: string | null
+  previousHandle?: string | null
 }
 
 export interface UpdateProfileInput {

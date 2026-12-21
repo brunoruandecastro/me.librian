@@ -320,11 +320,57 @@ export default function ProfilePage() {
                       onChange={(e) => setHandle(e.target.value)}
                       placeholder="ex: bruno-castro"
                       maxLength={40}
-                      className="field-input"
+                      disabled={Boolean(authUser.handleChangeAvailableAt)}
+                      className="field-input disabled:opacity-60 disabled:cursor-not-allowed"
                     />
-                    <p className="mt-1 text-xs text-text-muted">
-                      3 a 40 caracteres (letras, números, hífen ou underscore).
-                    </p>
+                    {authUser.handleChangeAvailableAt ? (
+                      <div className="mt-1.5 space-y-1.5 text-xs text-[var(--warning)]">
+                        <p>
+                          Você alterou seu handle recentemente. Nova troca disponível a partir de{' '}
+                          <strong>
+                            {new Date(authUser.handleChangeAvailableAt).toLocaleDateString('pt-BR')}
+                          </strong>
+                          .
+                        </p>
+                        {authUser.previousHandle && (
+                          <button
+                            type="button"
+                            disabled={savingProfile}
+                            onClick={async () => {
+                              setProfileMsg(null)
+                              setSavingProfile(true)
+                              try {
+                                await updateProfile({
+                                  name: name || authUser.name,
+                                  handle: authUser.previousHandle || undefined,
+                                  bio: bio.trim() || undefined,
+                                  picture: picture.trim() || undefined,
+                                  publicShelf,
+                                })
+                                setProfileMsg({
+                                  type: 'success',
+                                  text: `Handle restaurado para @${authUser.previousHandle}.`,
+                                })
+                              } catch (err) {
+                                setProfileMsg({
+                                  type: 'error',
+                                  text: err instanceof Error ? err.message : 'Não foi possível restaurar o handle.',
+                                })
+                              } finally {
+                                setSavingProfile(false)
+                              }
+                            }}
+                            className="underline underline-offset-2 text-[var(--accent-light)] hover:text-[var(--accent)]"
+                          >
+                            Voltar para @{authUser.previousHandle} (reservado por 14 dias)
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="mt-1 text-xs text-text-muted">
+                        3 a 40 caracteres. Após alterar, nova troca só após 14 dias (seu handle anterior fica reservado nesse período).
+                      </p>
+                    )}
                   </div>
                 </div>
 

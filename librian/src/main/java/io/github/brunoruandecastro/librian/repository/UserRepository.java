@@ -1,5 +1,6 @@
 package io.github.brunoruandecastro.librian.repository;
 
+import java.util.Date;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -15,4 +16,9 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     Optional<User> findByHandleIgnoreCase(String handle);
 
     boolean existsByHandleIgnoreCaseAndIdNot(String handle, UUID id);
+
+    boolean existsByPreviousHandleIgnoreCaseAndPreviousHandleReservedUntilAfterAndIdNot(
+            String previousHandle,
+            Date now,
+            UUID id);
 }
