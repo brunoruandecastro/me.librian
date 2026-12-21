@@ -32,6 +32,9 @@ import jakarta.validation.Validator;
 @Service
 public class BookService {
 
+    static final int MAX_IMPORT_ROWS = 1000;
+    static final long MAX_IMPORT_FILE_BYTES = 5L * 1024 * 1024;
+
     private final BookRepository bookRepository;
     private final BookMapper bookMapper;
     private final UserService userService;
@@ -118,6 +121,10 @@ public class BookService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Arquivo XLSX é obrigatório");
         }
 
+        if (file.getSize() > MAX_IMPORT_FILE_BYTES) {
+            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "Arquivo XLSX excede o limite de 5MB");
+        }
+
         String filename = file.getOriginalFilename() != null ? file.getOriginalFilename().toLowerCase() : "";
         if (!filename.endsWith(".xlsx")) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Envie um arquivo .xlsx");
@@ -131,6 +138,13 @@ public class BookService {
         }
 
         BookXlsxAdapter.ParsedImport parsed = bookXlsxAdapter.parseLenient(content);
+        if (parsed.rows().size() > MAX_IMPORT_ROWS) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "A planilha excede o limite máximo de " + MAX_IMPORT_ROWS + " livros por importação");
+        }
+
+        User user = userService.getById(userId);
         BookImportResultDTO result = new BookImportResultDTO();
         result.setErrors(new ArrayList<>(parsed.errors().stream()
                 .map(e -> new BookImportResultDTO.RowError(e.row(), e.message()))
@@ -147,7 +161,9 @@ public class BookService {
                 continue;
             }
             try {
-                result.getBooks().add(registerBook(request, userId));
+                Book book = bookMapper.toEntity(request);
+                book.setUser(user);
+                result.getBooks().add(bookMapper.toResponse(bookRepository.save(book)));
             } catch (RuntimeException ex) {
                 String message = ex instanceof ResponseStatusException rse && rse.getReason() != null
                         ? rse.getReason()

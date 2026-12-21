@@ -4,13 +4,16 @@ services:
     ports:
       - "8080:8080"
     environment:
+      - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-local}
       - DB_HOST=db
       - DB_PORT=5432
-      - DB_NAME=librian
-      - DB_USER=librian_user
-      - DB_PASSWORD=secret
+      - DB_NAME=${DB_NAME:-librian}
+      - DB_USER=${DB_USER:-librian_user}
+      - DB_PASSWORD=${DB_PASSWORD:-secret}
+      - JWT_SECRET=${JWT_SECRET:-librian-dev-secret-key-change-me-in-production-32chars}
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     networks:
       - librian-network
 
@@ -18,13 +21,18 @@ services:
     image: postgres:15-alpine
     restart: always
     environment:
-      - POSTGRES_DB=librian
-      - POSTGRES_USER=librian_user
-      - POSTGRES_PASSWORD=secret
+      - POSTGRES_DB=${DB_NAME:-librian}
+      - POSTGRES_USER=${DB_USER:-librian_user}
+      - POSTGRES_PASSWORD=${DB_PASSWORD:-secret}
     ports:
       - "5433:5432"
     volumes:
       - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-librian_user} -d ${DB_NAME:-librian}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
     networks:
       - librian-network
 

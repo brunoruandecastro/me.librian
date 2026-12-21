@@ -24,7 +24,7 @@ public class MagicLinkMailService {
     @Value("${app.mail.from:}")
     private String mailFrom;
 
-    @Value("${librian.magic-link.expose-in-response:true}")
+    @Value("${librian.magic-link.expose-in-response:false}")
     private boolean exposeInResponse;
 
     public MagicLinkMailService(JavaMailSender mailSender) {

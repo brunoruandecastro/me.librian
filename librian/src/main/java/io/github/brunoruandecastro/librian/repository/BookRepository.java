@@ -37,9 +37,34 @@ public interface BookRepository extends JpaRepository<Book, UUID> {
             @Param("q") String q,
             Pageable pageable);
 
-    @Query("select avg(b.rating) from Book b where b.user.id = :userId and b.rating is not null")
-    Double averageRatingByUserId(@Param("userId") UUID userId);
+    @Query("""
+            select
+                count(b) as totalBooks,
+                coalesce(sum(case when b.status = io.github.brunoruandecastro.librian.enums.BookStatus.READ then 1L else 0L end), 0L) as readBooks,
+                coalesce(sum(case when b.status in (
+                    io.github.brunoruandecastro.librian.enums.BookStatus.READING,
+                    io.github.brunoruandecastro.librian.enums.BookStatus.PAUSED_READING
+                ) then 1L else 0L end), 0L) as readingBooks,
+                coalesce(sum(case when b.status = io.github.brunoruandecastro.librian.enums.BookStatus.OWNED then 1L else 0L end), 0L) as ownedBooks,
+                coalesce(sum(case when b.status = io.github.brunoruandecastro.librian.enums.BookStatus.WISHLIST then 1L else 0L end), 0L) as wishlistBooks,
+                coalesce(sum(case when b.status = io.github.brunoruandecastro.librian.enums.BookStatus.DONATING then 1L else 0L end), 0L) as donatingBooks,
+                coalesce(sum(case when b.status = io.github.brunoruandecastro.librian.enums.BookStatus.SELLING then 1L else 0L end), 0L) as sellingBooks,
+                avg(b.rating) as averageRating,
+                coalesce(sum(case when b.status = io.github.brunoruandecastro.librian.enums.BookStatus.READ then coalesce(b.pages, 0) else 0 end), 0L) as pagesRead
+            from Book b
+            where b.user.id = :userId
+            """)
+    BookStatsProjection aggregateStatsByUserId(@Param("userId") UUID userId);
 
-    @Query("select coalesce(sum(b.pages), 0) from Book b where b.user.id = :userId and b.status = io.github.brunoruandecastro.librian.enums.BookStatus.READ")
-    Long sumPagesReadByUserId(@Param("userId") UUID userId);
+    interface BookStatsProjection {
+        Long getTotalBooks();
+        Long getReadBooks();
+        Long getReadingBooks();
+        Long getOwnedBooks();
+        Long getWishlistBooks();
+        Long getDonatingBooks();
+        Long getSellingBooks();
+        Double getAverageRating();
+        Long getPagesRead();
+    }
 }

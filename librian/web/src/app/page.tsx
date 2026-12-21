@@ -10,7 +10,7 @@ import Link from "next/link"
 import { useCallback, useEffect, useState } from "react"
 import { AddBookIcon, BrandIcon, ShelfIcon } from "@/lib/icons"
 import { useShelf } from "@/contexts/ShelfContext"
-import { bookService, mapApiStatusToUi, UiBookStatus } from "@/services/bookService"
+import { Book, bookService, mapApiStatusToUi, UiBookStatus, UserStats } from "@/services/bookService"
 
 type UiBook = {
   id: string
@@ -23,27 +23,42 @@ type UiBook = {
   isbn?: string
 }
 
+function toUiBook(book: Book): UiBook {
+  return {
+    id: book.id,
+    title: book.title,
+    author: book.author,
+    coverUrl: book.coverUrl,
+    status: mapApiStatusToUi(book.status),
+    year: book.year,
+    publisher: book.publisher,
+    isbn: book.isbn,
+  }
+}
+
 export default function HomePage() {
   const { open: openShelf } = useShelf()
-  const [books, setBooks] = useState<UiBook[]>([])
+  const [stats, setStats] = useState<UserStats | null>(null)
+  const [readingBooks, setReadingBooks] = useState<UiBook[]>([])
+  const [readHighlights, setReadHighlights] = useState<UiBook[]>([])
+  const [recentBooks, setRecentBooks] = useState<UiBook[]>([])
   const [loadingBooks, setLoadingBooks] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const loadBooks = useCallback(async () => {
+  const loadHome = useCallback(async () => {
     try {
       setLoadingBooks(true)
       setError(null)
-      const apiBooks = await bookService.getAllBooks()
-      setBooks(apiBooks.map(book => ({
-        id: book.id,
-        title: book.title,
-        author: book.author,
-        coverUrl: book.coverUrl,
-        status: mapApiStatusToUi(book.status),
-        year: book.year,
-        publisher: book.publisher,
-        isbn: book.isbn,
-      })))
+      const [userStats, recentPage, readingPage, readPage] = await Promise.all([
+        bookService.getUserStats(),
+        bookService.getBooks({ page: 0, size: 4 }),
+        bookService.getBooks({ page: 0, size: 12, status: 'READING' }),
+        bookService.getBooks({ page: 0, size: 3, status: 'READ' }),
+      ])
+      setStats(userStats)
+      setRecentBooks(recentPage.content.map(toUiBook))
+      setReadingBooks(readingPage.content.map(toUiBook))
+      setReadHighlights(readPage.content.map(toUiBook))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao carregar livros')
     } finally {
@@ -52,12 +67,12 @@ export default function HomePage() {
   }, [])
 
   useEffect(() => {
-    loadBooks()
-  }, [loadBooks])
+    loadHome()
+  }, [loadHome])
 
-  const readingBooks = books.filter(book => book.status === 'reading')
-  const readBooks = books.filter(book => book.status === 'read')
-  const recentBooks = books.slice(0, 4)
+  const totalBooks = stats?.totalBooks ?? recentBooks.length
+  const readingCount = stats?.readingBooks ?? readingBooks.length
+  const readCount = stats?.readBooks ?? readHighlights.length
 
   return (
     <ProtectedRoute>
@@ -106,19 +121,19 @@ export default function HomePage() {
             <div className="mx-auto grid max-w-xl grid-cols-3 gap-6">
               <div>
                 <div className="text-3xl font-bold text-[var(--text-primary)]">
-                  <CountUp value={loadingBooks ? 0 : books.length} />
+                  <CountUp value={loadingBooks ? 0 : totalBooks} />
                 </div>
                 <div className="text-sm text-[var(--text-muted)]">Volumes</div>
               </div>
               <div>
                 <div className="text-3xl font-bold text-[var(--text-primary)]">
-                  <CountUp value={loadingBooks ? 0 : readingBooks.length} />
+                  <CountUp value={loadingBooks ? 0 : readingCount} />
                 </div>
                 <div className="text-sm text-[var(--text-muted)]">Lendo</div>
               </div>
               <div>
                 <div className="text-3xl font-bold text-[var(--text-primary)]">
-                  <CountUp value={loadingBooks ? 0 : readBooks.length} />
+                  <CountUp value={loadingBooks ? 0 : readCount} />
                 </div>
                 <div className="text-sm text-[var(--text-muted)]">Lidos</div>
               </div>
@@ -126,7 +141,7 @@ export default function HomePage() {
           </div>
         </section>
 
-        <LibraryStats />
+        <LibraryStats stats={stats} loading={loadingBooks} />
 
         {error && (
           <div className="mb-8 rounded-2xl border border-[var(--danger)]/30 bg-[var(--danger-light)] p-4 text-[var(--danger)]">
@@ -138,7 +153,7 @@ export default function HomePage() {
           <div className="flex justify-center py-16">
             <div className="h-10 w-10 animate-spin rounded-full border-b-2 border-accent" />
           </div>
-        ) : books.length === 0 ? (
+        ) : totalBooks === 0 ? (
           <div className="rounded-3xl border border-dashed border-[var(--border)] px-6 py-16 text-center">
             <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--accent-muted)]">
               <BrandIcon className="h-8 w-8 text-accent" />
@@ -159,7 +174,7 @@ export default function HomePage() {
           </div>
         ) : (
           <>
-            {readBooks.length > 0 && <HighlightsCarousel books={readBooks.slice(0, 3)} />}
+            {readHighlights.length > 0 && <HighlightsCarousel books={readHighlights} />}
             {readingBooks.length > 0 && (
               <ShelfSection title="Lendo agora" books={readingBooks} type="reading" view="grid" />
             )}

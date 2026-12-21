@@ -82,6 +82,19 @@ export interface BookPage {
   last: boolean;
 }
 
+export interface UserStats {
+  totalBooks: number;
+  readBooks: number;
+  readingBooks: number;
+  ownedBooks: number;
+  wishlistBooks: number;
+  donatingBooks: number;
+  sellingBooks: number;
+  averageRating: number | null;
+  pagesRead: number;
+  joinDate: string;
+}
+
 export function mapApiStatusToUi(status: ApiBookStatus | string): UiBookStatus {
   switch (status) {
     case 'READ':
@@ -123,6 +136,11 @@ class BookService {
   }
 
   private async parseError(response: Response, fallback: string) {
+    if (response.status === 401 && typeof window !== 'undefined') {
+      localStorage.removeItem('auth_token');
+      window.dispatchEvent(new CustomEvent('librian:unauthorized'));
+      return 'Sessão expirada. Faça login novamente.';
+    }
     try {
       const error = await response.json();
       if (typeof error.message === 'string' && error.message.trim()) {
@@ -223,17 +241,15 @@ class BookService {
     return response.json();
   }
 
-  /** Lista completa (páginas grandes) — home, drawer, etc. */
-  async getAllBooks(): Promise<Book[]> {
-    const page = await this.getBooks({ page: 0, size: 50 })
-    if (page.totalPages <= 1) return page.content
-
-    const books = [...page.content]
-    for (let p = 1; p < page.totalPages; p++) {
-      const next = await this.getBooks({ page: p, size: 50 })
-      books.push(...next.content)
+  async getUserStats(): Promise<UserStats> {
+    const response = await fetch(`${API_BASE_URL}/users/stats`, {
+      method: 'GET',
+      headers: await this.getAuthHeaders(),
+    });
+    if (!response.ok) {
+      throw new Error(await this.parseError(response, 'Erro ao carregar estatísticas'));
     }
-    return books
+    return response.json();
   }
 
   async getBookById(id: string): Promise<Book> {
