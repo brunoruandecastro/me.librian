@@ -4,6 +4,8 @@ import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
 import Pagination from '@/components/Pagination'
+import LibrianBrand from '@/components/LibrianBrand'
+import TactileBookshelf from '@/components/TactileBookshelf'
 import { buildApiUrl } from '@/config/apis'
 import { BOOK_STATUS_OPTIONS, spineColor, statusLabel } from '@/lib/bookStatus'
 import { BrandIcon, ProfileIcon, ShelfIcon } from '@/lib/icons'
@@ -122,14 +124,9 @@ export default function PublicShelfPage() {
 
   return (
     <div className="min-h-screen bg-background text-text-primary">
-      <header className="border-b border-[var(--border-subtle)] bg-[var(--surface)]/70 backdrop-blur">
+      <header className="border-b border-[var(--border)] bg-[var(--surface)]/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4">
-          <Link href="/" className="inline-flex items-center gap-2.5 font-serif text-xl font-semibold text-text-primary">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--accent)] text-[#1a1208]">
-              <BrandIcon className="h-5 w-5" />
-            </span>
-            Librian
-          </Link>
+          <LibrianBrand href="/" size="sm" />
           <Link
             href="/login"
             className="rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-semibold text-text-secondary hover:border-[var(--accent)] hover:text-[var(--accent-light)]"
@@ -271,6 +268,14 @@ export default function PublicShelfPage() {
           </div>
         ) : (
           <>
+            <div className="mb-8">
+              <TactileBookshelf
+                books={books}
+                showDetailLinks={false}
+                headerLabel={`Estante pública de @${profile.handle}`}
+              />
+            </div>
+
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
               {books.map((book) => (
                 <article

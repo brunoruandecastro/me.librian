@@ -1,22 +1,15 @@
 import Link from "next/link"
-import { BrandIcon, AwkwardSmileIcon, GithubIcon, MailIcon } from "@/lib/icons"
+import LibrianBrand from "@/components/LibrianBrand"
+import { AwkwardSmileIcon, GithubIcon, MailIcon } from "@/lib/icons"
 
 export default function AppFooter() {
   return (
-    <footer className="w-full border-t border-border-subtle bg-gradient-to-br from-surface to-surface-secondary">
+    <footer className="w-full border-t border-[var(--border)] bg-[var(--surface)]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12">
         <div className="grid md:grid-cols-4 gap-8">
           <div className="md:col-span-2">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 bg-gradient-to-br from-accent to-accent-dark rounded-xl flex items-center justify-center shadow-lg">
-                <BrandIcon className="w-5 h-5 text-[#1a1208]" strokeWidth={2.25} />
-              </div>
-              <div>
-                <h3 className="text-xl font-serif font-bold text-accent">
-                  Librian
-                </h3>
-                <p className="text-sm text-text-secondary">Sua biblioteca pessoal</p>
-              </div>
+            <div className="mb-4">
+              <LibrianBrand href="/" showSubtitle />
             </div>
             <p className="text-text-secondary text-sm leading-relaxed mb-6 max-w-md">
               Organize seu acervo físico, acompanhe leituras e compartilhe seus gostos literários.

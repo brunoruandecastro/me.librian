@@ -8,6 +8,7 @@ import ProtectedRoute from '@/components/ProtectedRoute'
 import BookXlsxActions from '@/components/BookXlsxActions'
 import BookEditModal from '@/components/BookEditModal'
 import Pagination from '@/components/Pagination'
+import TactileBookshelf from '@/components/TactileBookshelf'
 import {
   AddBookIcon,
   CloseIcon,
@@ -17,7 +18,7 @@ import {
   ShelfIcon,
   SuccessIcon,
 } from '@/lib/icons'
-import { BOOK_STATUS_OPTIONS, spineColor, statusLabel } from '@/lib/bookStatus'
+import { BOOK_STATUS_OPTIONS, statusLabel } from '@/lib/bookStatus'
 import { ApiBookStatus, Book, BookPage, bookService, Shelf } from '@/services/bookService'
 
 type DialogState = {
@@ -292,50 +293,20 @@ function ShelfPageContent() {
           </div>
         </section>
 
-        <div className="mb-8 rounded-3xl border border-[var(--border)] bg-[linear-gradient(135deg,#2a241c_0%,#1c1814_55%,#161310_100%)] p-5 md:p-6">
-          <p className="mb-4 text-sm text-[var(--accent-light)]">
-            {pageMeta.totalElements} volume(s) na madeira
-          </p>
-          <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8">
-            {books.map((book) => (
-              <Link
-                key={book.id}
-                href={`/books/${book.id}`}
-                title={book.title}
-                className="group relative aspect-[2/3] overflow-hidden rounded-lg border border-[#5c4a36]/60 bg-[#3a2f24] shadow-md transition hover:-translate-y-0.5 hover:border-[var(--accent)]/50 hover:shadow-lg"
-              >
-                {book.coverUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={book.coverUrl}
-                    alt={book.title}
-                    className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                  />
-                ) : (
-                  <div
-                    className="flex h-full w-full flex-col items-center justify-end px-1.5 pb-2 text-center"
-                    style={{
-                      background: `linear-gradient(180deg, ${spineColor(book.title)} 0%, #8b6f4e 100%)`,
-                    }}
-                  >
-                    <span className="line-clamp-4 text-[10px] font-semibold leading-tight text-[#1a1208]">
-                      {book.title}
-                    </span>
-                  </div>
-                )}
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-1.5 pb-1.5 pt-6 opacity-0 transition group-hover:opacity-100">
-                  <p className="truncate text-[10px] font-medium text-white">{book.title}</p>
-                </div>
-              </Link>
-            ))}
-            {!loading && books.length === 0 && (
-              <p className="col-span-full py-10 text-center text-sm text-[var(--text-muted)]">
-                Sua estante ainda está vazia.
-              </p>
-            )}
-          </div>
+        <div className="mb-8 space-y-4">
+          <TactileBookshelf
+            books={books}
+            headerLabel={`${pageMeta.totalElements} volume(s) na madeira`}
+            emptyMessage="Sua estante ainda está vazia."
+            busyBookId={busyId}
+            onStatusChange={(spineBook, status) => {
+              const target = books.find((b) => b.id === spineBook.id)
+              if (target) {
+                void handleStatusChange(target, status)
+              }
+            }}
+          />
           <Pagination
-            className="mt-5"
             page={pageMeta.page}
             totalPages={pageMeta.totalPages}
             totalElements={pageMeta.totalElements}
