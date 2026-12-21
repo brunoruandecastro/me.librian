@@ -1,10 +1,11 @@
 "use client"
 
 import Link from "next/link"
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import {
   ApiBookStatus,
   BOOK_STATUS_OPTIONS,
+  BindingMaterial,
   spineAppearance,
   statusLabel,
 } from "@/lib/bookStatus"
@@ -24,6 +25,23 @@ export interface ShelfSpineBook {
   genre?: string
 }
 
+type ShelfSortMode = 'default' | 'color' | 'pages' | 'author' | 'year'
+
+const SORT_LABELS: Array<{ id: ShelfSortMode; label: string }> = [
+  { id: 'default', label: 'Recentes' },
+  { id: 'color', label: 'Cor' },
+  { id: 'pages', label: 'Páginas' },
+  { id: 'author', label: 'Autor' },
+  { id: 'year', label: 'Ano' },
+]
+
+const MATERIAL_LABEL: Record<BindingMaterial, string> = {
+  linen: 'Linho trançado',
+  leather: 'Couro com nervuras',
+  paper: 'Papel algodão',
+  cloth: 'Capa dura acetinada',
+}
+
 interface TactileBookshelfProps {
   books: ShelfSpineBook[]
   emptyMessage?: string
@@ -41,19 +59,48 @@ export default function TactileBookshelf({
   busyBookId,
   headerLabel,
 }: TactileBookshelfProps) {
+  const [sortMode, setSortMode] = useState<ShelfSortMode>('default')
   const [selectedId, setSelectedId] = useState<string | null>(books[0]?.id ?? null)
+  const [flipped3d, setFlipped3d] = useState(false)
+
+  const orderedBooks = useMemo(() => {
+    const copy = [...books]
+    switch (sortMode) {
+      case 'color':
+        return copy.sort((a, b) => {
+          const ca = spineAppearance(`${a.title}-${a.author}`, a.pages).bg
+          const cb = spineAppearance(`${b.title}-${b.author}`, b.pages).bg
+          return ca.localeCompare(cb)
+        })
+      case 'pages':
+        return copy.sort((a, b) => (b.pages ?? 0) - (a.pages ?? 0))
+      case 'author':
+        return copy.sort((a, b) => (a.author || '').localeCompare(b.author || '', 'pt-BR'))
+      case 'year':
+        return copy.sort((a, b) => (b.year ?? 0) - (a.year ?? 0))
+      default:
+        return copy
+    }
+  }, [books, sortMode])
 
   useEffect(() => {
-    if (books.length === 0) {
+    if (orderedBooks.length === 0) {
       setSelectedId(null)
       return
     }
-    if (!selectedId || !books.some((b) => b.id === selectedId)) {
-      setSelectedId(books[0].id)
+    if (!selectedId || !orderedBooks.some((b) => b.id === selectedId)) {
+      setSelectedId(orderedBooks[0].id)
     }
-  }, [books, selectedId])
+  }, [orderedBooks, selectedId])
 
-  const selectedBook = books.find((b) => b.id === selectedId) ?? books[0] ?? null
+  useEffect(() => {
+    setFlipped3d(false)
+  }, [selectedId])
+
+  const selectedBook = orderedBooks.find((b) => b.id === selectedId) ?? orderedBooks[0] ?? null
+  const selectedLook = selectedBook
+    ? spineAppearance(`${selectedBook.title}-${selectedBook.author}`, selectedBook.pages)
+    : null
 
   if (books.length === 0) {
     return (
@@ -65,22 +112,37 @@ export default function TactileBookshelf({
 
   return (
     <div className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--background-elevated)]">
-      {headerLabel && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-5 py-3 text-xs text-[var(--text-muted)]">
-          <span className="font-mono uppercase tracking-[0.16em] text-[var(--accent-light)]">
-            {headerLabel}
-          </span>
-          <span>Clique em uma lombada para puxar o volume</span>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-5 py-3 text-xs text-[var(--text-muted)]">
+        <span className="font-mono uppercase tracking-[0.16em] text-[var(--accent-light)]">
+          {headerLabel || 'Prateleira'}
+        </span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 hidden sm:inline">Ordenar:</span>
+          {SORT_LABELS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setSortMode(item.id)}
+              className={`rounded-md px-2 py-1 font-mono text-[11px] transition cursor-pointer ${
+                sortMode === item.id
+                  ? 'bg-[var(--accent)] font-semibold text-[#1a1208]'
+                  : 'border border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--accent)]/50'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
         </div>
-      )}
+      </div>
 
-      {/* Prateleira física de lombadas */}
+      {/* Prateleira física de lombadas + aparador de latão */}
       <div className="px-5 pt-7 pb-0">
         <div className="flex items-end gap-2 sm:gap-2.5 overflow-x-auto pb-1 pt-5 min-h-[238px]">
-          {books.map((book) => {
+          {orderedBooks.map((book, idx) => {
             const look = spineAppearance(`${book.title}-${book.author}`, book.pages)
             const isSelected = selectedBook?.id === book.id
             const isReading = book.status === 'READING'
+            const isLeaningLast = orderedBooks.length >= 3 && idx === orderedBooks.length - 1 && !isSelected
 
             return (
               <button
@@ -95,9 +157,11 @@ export default function TactileBookshelf({
                   height: `${look.heightPx}px`,
                   backgroundColor: look.bg,
                   color: look.fg,
+                  marginLeft: isLeaningLast ? '10px' : undefined,
+                  transform: isLeaningLast ? 'rotate(-7deg) translateY(2px)' : undefined,
+                  transformOrigin: 'bottom left',
                 }}
               >
-                {/* Fitilho marcador de página quando o livro está em leitura */}
                 {isReading && (
                   <span
                     aria-label="Lendo agora"
@@ -108,13 +172,11 @@ export default function TactileBookshelf({
                   />
                 )}
 
-                {/* Filete superior estampado */}
                 <span
                   className="w-3/4 h-[1.5px] opacity-65 shrink-0"
                   style={{ backgroundColor: look.foil }}
                 />
 
-                {/* Título vertical */}
                 <span
                   className="book-spine-text text-[11px] font-semibold tracking-wide truncate max-h-[120px] px-0.5"
                   style={{ fontFamily: 'var(--font-serif)' }}
@@ -122,7 +184,6 @@ export default function TactileBookshelf({
                   {book.title}
                 </span>
 
-                {/* Rodapé da lombada: ano + filete inferior */}
                 <span className="flex flex-col items-center gap-1 shrink-0 w-full">
                   {book.year && (
                     <span className="text-[9px] font-mono opacity-75 leading-none">
@@ -137,48 +198,102 @@ export default function TactileBookshelf({
               </button>
             )
           })}
+
+          {/* Aparador de latão (bookend) no fim da fileira */}
+          {orderedBooks.length >= 3 && (
+            <div
+              aria-hidden="true"
+              className="ml-2 shrink-0 flex items-end"
+              style={{ height: '92px' }}
+            >
+              <div
+                className="w-2.5 h-20 rounded-t-sm"
+                style={{
+                  backgroundColor: 'var(--accent)',
+                  border: '1px solid rgba(0,0,0,0.35)',
+                }}
+              />
+              <div
+                className="w-7 h-2 rounded-r-sm -ml-0.5"
+                style={{
+                  backgroundColor: 'var(--accent-dark)',
+                  border: '1px solid rgba(0,0,0,0.35)',
+                }}
+              />
+            </div>
+          )}
         </div>
       </div>
 
       {/* Prateleira de madeira nogueira com filete de latão */}
       <div className="shelf-wood-ledge w-full" />
 
-      {/* Bandeja de leitura do volume puxado */}
-      {selectedBook && (
+      {/* Bandeja de leitura do volume puxado com livro 3D giratório */}
+      {selectedBook && selectedLook && (
         <div className="flex flex-col gap-5 border-t border-[var(--border-subtle)] bg-[var(--surface)] p-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-start gap-4">
-            <div className="h-24 w-16 shrink-0 overflow-hidden rounded border border-[var(--border)] bg-[var(--surface-secondary)]">
-              {selectedBook.coverUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={selectedBook.coverUrl}
-                  alt={selectedBook.title}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
+            {/* Capa 3D interativa (clique para virar frente/contracapa) */}
+            <button
+              type="button"
+              onClick={() => setFlipped3d((f) => !f)}
+              title="Clique para virar o livro (frente / contracapa)"
+              className="book-3d-scene h-28 w-20 shrink-0 cursor-pointer text-left"
+            >
+              <div className="book-3d-card h-full w-full" data-flipped={flipped3d}>
+                {/* Frente */}
+                <div className="book-3d-face overflow-hidden rounded border border-[var(--border)] bg-[var(--surface-secondary)] shadow-md">
+                  {selectedBook.coverUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={selectedBook.coverUrl}
+                      alt={selectedBook.title}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div
+                      className={`binding-${selectedLook.material} flex h-full w-full flex-col justify-between p-2`}
+                      style={{
+                        backgroundColor: selectedLook.bg,
+                        color: selectedLook.fg,
+                      }}
+                    >
+                      <span className="h-[1.5px] w-full opacity-60" style={{ backgroundColor: selectedLook.foil }} />
+                      <span
+                        className="line-clamp-3 text-[10px] font-semibold leading-tight"
+                        style={{ fontFamily: 'var(--font-serif)' }}
+                      >
+                        {selectedBook.title}
+                      </span>
+                      <span className="text-[8px] font-mono opacity-75 truncate">{selectedBook.author}</span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Contracapa */}
                 <div
-                  className="flex h-full w-full items-end p-1.5"
+                  className={`book-3d-face book-3d-back binding-${selectedLook.material} flex h-full w-full flex-col justify-between overflow-hidden rounded border border-[var(--accent)]/50 p-2`}
                   style={{
-                    backgroundColor: spineAppearance(`${selectedBook.title}-${selectedBook.author}`, selectedBook.pages).bg,
-                    color: spineAppearance(`${selectedBook.title}-${selectedBook.author}`, selectedBook.pages).fg,
+                    backgroundColor: selectedLook.bg,
+                    color: selectedLook.fg,
                   }}
                 >
-                  <span
-                    className="line-clamp-3 text-[10px] font-semibold leading-tight"
-                    style={{ fontFamily: 'var(--font-serif)' }}
-                  >
-                    {selectedBook.title}
+                  <span className="text-[8px] font-mono uppercase opacity-75">Contracapa</span>
+                  <p className="line-clamp-4 text-[9px] leading-snug opacity-90">
+                    {selectedBook.notes || selectedBook.description || `${selectedBook.title}, de ${selectedBook.author}.`}
+                  </p>
+                  <span className="text-[8px] font-mono opacity-75">
+                    {selectedBook.pages ? `${selectedBook.pages}p` : MATERIAL_LABEL[selectedLook.material]}
                   </span>
                 </div>
-              )}
-            </div>
+              </div>
+            </button>
 
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono uppercase tracking-[0.14em] text-[var(--accent-light)]">
                 <span>{statusLabel(selectedBook.status)}</span>
                 {selectedBook.pages ? <span>· {selectedBook.pages} pp.</span> : null}
                 {selectedBook.rating != null ? <span>· ★ {selectedBook.rating}/5</span> : null}
-                {selectedBook.genre ? <span>· {selectedBook.genre}</span> : null}
+                <span>· {MATERIAL_LABEL[selectedLook.material]}</span>
               </div>
               <h3
                 className="truncate text-xl font-semibold text-[var(--text-primary)]"
@@ -200,6 +315,13 @@ export default function TactileBookshelf({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setFlipped3d((f) => !f)}
+              className="rounded-xl border border-[var(--border)] px-3 py-2 text-xs font-mono text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
+            >
+              {flipped3d ? 'Ver capa' : 'Virar 3D'}
+            </button>
             {onStatusChange && (
               <select
                 aria-label="Alterar status"

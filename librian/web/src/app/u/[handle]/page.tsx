@@ -7,7 +7,7 @@ import Pagination from '@/components/Pagination'
 import LibrianBrand from '@/components/LibrianBrand'
 import TactileBookshelf from '@/components/TactileBookshelf'
 import { buildApiUrl } from '@/config/apis'
-import { BOOK_STATUS_OPTIONS, spineColor, statusLabel } from '@/lib/bookStatus'
+import { BOOK_STATUS_OPTIONS, spineAppearance, spineColor, statusLabel } from '@/lib/bookStatus'
 import { BrandIcon, ProfileIcon, ShelfIcon } from '@/lib/icons'
 import {
   ApiBookStatus,
@@ -122,6 +122,104 @@ export default function PublicShelfPage() {
 
   const avatarSrc = profile.picture || buildApiUrl.dicebear.initials(profile.name || profile.handle)
 
+  const handleDownloadExLibris = () => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 1080
+    canvas.height = 1350
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+
+    // Background — dark ink & subtle frame
+    ctx.fillStyle = '#14110e'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+
+    ctx.strokeStyle = '#d4a574'
+    ctx.lineWidth = 3
+    ctx.strokeRect(48, 48, canvas.width - 96, canvas.height - 96)
+
+    // Header
+    ctx.fillStyle = '#d4a574'
+    ctx.font = '600 26px ui-monospace, monospace'
+    ctx.fillText('EX LIBRIS · LIBR/AN', 96, 132)
+
+    ctx.fillStyle = '#f4eee4'
+    ctx.font = '700 64px Georgia, serif'
+    ctx.fillText(profile.name, 96, 214)
+
+    ctx.fillStyle = '#c5bbb0'
+    ctx.font = '400 30px ui-monospace, monospace'
+    ctx.fillText(`@${profile.handle}`, 96, 262)
+
+    // Stats strip
+    const statItems = [
+      { label: 'VOLUMES', value: String(profile.stats.totalBooks) },
+      { label: 'LIDOS', value: String(profile.stats.readBooks) },
+      { label: 'LENDO', value: String(profile.stats.readingBooks) },
+      { label: 'PÁGINAS', value: profile.stats.pagesRead.toLocaleString('pt-BR') },
+    ]
+    statItems.forEach((item, i) => {
+      const x = 96 + i * 225
+      ctx.fillStyle = '#d4a574'
+      ctx.font = '700 44px ui-monospace, monospace'
+      ctx.fillText(item.value, x, 360)
+      ctx.fillStyle = '#8f8477'
+      ctx.font = '600 18px ui-monospace, monospace'
+      ctx.fillText(item.label, x, 392)
+    })
+
+    // Draw upright spines on wooden shelf ledge
+    const shelfY = 1040
+    const displayBooks = books.slice(0, 10)
+    let cursorX = 96
+    displayBooks.forEach((book) => {
+      const look = spineAppearance(`${book.title}-${book.author}`, book.pages)
+      const w = Math.round(look.widthPx * 1.45)
+      const h = Math.round(look.heightPx * 2.35)
+      if (cursorX + w > canvas.width - 96) return
+
+      ctx.fillStyle = look.bg
+      ctx.fillRect(cursorX, shelfY - h, w, h)
+      ctx.strokeStyle = 'rgba(0,0,0,0.45)'
+      ctx.lineWidth = 2
+      ctx.strokeRect(cursorX, shelfY - h, w, h)
+
+      // Top & bottom foil lines
+      ctx.fillStyle = look.foil
+      ctx.fillRect(cursorX + 10, shelfY - h + 24, w - 20, 3)
+      ctx.fillRect(cursorX + 10, shelfY - 28, w - 20, 3)
+
+      // Vertical spine title
+      ctx.save()
+      ctx.translate(cursorX + w / 2, shelfY - h / 2)
+      ctx.rotate(-Math.PI / 2)
+      ctx.fillStyle = look.fg
+      ctx.font = '600 22px Georgia, serif'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      const truncated = book.title.length > 26 ? `${book.title.slice(0, 25)}…` : book.title
+      ctx.fillText(truncated, 0, 0)
+      ctx.restore()
+
+      cursorX += w + 10
+    })
+
+    // Wooden ledge + brass top strip
+    ctx.fillStyle = '#2f2318'
+    ctx.fillRect(84, shelfY, canvas.width - 168, 28)
+    ctx.fillStyle = '#d4a574'
+    ctx.fillRect(84, shelfY, canvas.width - 168, 5)
+
+    // Footer URL
+    ctx.fillStyle = '#8f8477'
+    ctx.font = '500 24px ui-monospace, monospace'
+    ctx.fillText(`librian · /u/${profile.handle}`, 96, 1240)
+
+    const link = document.createElement('a')
+    link.download = `librian-${profile.handle}.png`
+    link.href = canvas.toDataURL('image/png')
+    link.click()
+  }
+
   return (
     <div className="min-h-screen bg-background text-text-primary">
       <header className="border-b border-[var(--border)] bg-[var(--surface)]/90 backdrop-blur">
@@ -160,11 +258,18 @@ export default function PublicShelfPage() {
               {profile.bio && (
                 <p className="mt-2 max-w-2xl text-sm text-text-secondary">{profile.bio}</p>
               )}
-              <div className="mt-4 flex flex-wrap gap-4 text-xs text-text-muted">
+              <div className="mt-4 flex flex-wrap items-center gap-4 text-xs text-text-muted">
                 <span><strong className="text-text-primary">{profile.stats.totalBooks}</strong> livro(s)</span>
                 <span><strong className="text-text-primary">{profile.stats.readBooks}</strong> lido(s)</span>
                 <span><strong className="text-text-primary">{profile.stats.readingBooks}</strong> lendo</span>
                 <span><strong className="text-text-primary">{profile.stats.pagesRead.toLocaleString()}</strong> páginas lidas</span>
+                <button
+                  type="button"
+                  onClick={handleDownloadExLibris}
+                  className="ml-auto rounded-xl border border-[var(--accent)]/50 bg-[var(--accent-muted)] px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-light)] transition hover:bg-[var(--accent)]/25 cursor-pointer"
+                >
+                  Baixar cartão Ex Libris (PNG)
+                </button>
               </div>
             </div>
           </div>
