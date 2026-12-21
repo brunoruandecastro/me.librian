@@ -211,27 +211,66 @@ export default function TactileBookshelf({
             )
           })}
 
-          {/* Aparador de latão (bookend) no fim da fileira */}
+          {/* Aparador arquitetônico de latão escovado (bookend) */}
           {orderedBooks.length >= 3 && (
             <div
               aria-hidden="true"
-              className="ml-2 shrink-0 flex items-end"
-              style={{ height: '92px' }}
+              className="ml-1 shrink-0 flex items-end select-none"
+              style={{ height: '132px' }}
             >
-              <div
-                className="w-2.5 h-20 rounded-t-sm"
-                style={{
-                  backgroundColor: 'var(--accent)',
-                  border: '1px solid rgba(0,0,0,0.35)',
-                }}
-              />
-              <div
-                className="w-7 h-2 rounded-r-sm -ml-0.5"
-                style={{
-                  backgroundColor: 'var(--accent-dark)',
-                  border: '1px solid rgba(0,0,0,0.35)',
-                }}
-              />
+              <svg
+                width="64"
+                height="126"
+                viewBox="0 0 64 126"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+                className="block drop-shadow-[2px_4px_6px_rgba(0,0,0,0.45)]"
+              >
+                <defs>
+                  <linearGradient id="brass-body" x1="0" y1="0" x2="64" y2="126" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#e6c396" />
+                    <stop offset="48%" stopColor="#c5945c" />
+                    <stop offset="100%" stopColor="#8f6335" />
+                  </linearGradient>
+                  <linearGradient id="brass-edge" x1="0" y1="0" x2="0" y2="126" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#f3dab6" />
+                    <stop offset="100%" stopColor="#7a5128" />
+                  </linearGradient>
+                </defs>
+                {/* Chapa vertical de apoio encostada no livro */}
+                <path
+                  d="M4 12C4 8.68629 6.68629 6 10 6H14V120H4V12Z"
+                  fill="url(#brass-edge)"
+                  stroke="#5c3c1c"
+                  strokeWidth="1.2"
+                />
+                {/* Arco Art Déco vazado */}
+                <path
+                  d="M14 20C34 20 50 38 50 62V112H14V20Z"
+                  fill="url(#brass-body)"
+                  stroke="#5c3c1c"
+                  strokeWidth="1.2"
+                />
+                {/* Recorte interno arquitetônico */}
+                <path
+                  d="M21 36C33 37 41 48 41 63V104H21V36Z"
+                  fill="var(--background-elevated)"
+                  stroke="#6d4924"
+                  strokeWidth="1.2"
+                />
+                {/* Detalhe geométrico interno em latão */}
+                <path d="M21 68H41" stroke="#b3824f" strokeWidth="1.5" />
+                <circle cx="31" cy="52" r="4.5" stroke="#c5945c" strokeWidth="1.5" />
+                {/* Base pesada chanfrada */}
+                <path
+                  d="M2 112H58L62 120H2V112Z"
+                  fill="url(#brass-body)"
+                  stroke="#5c3c1c"
+                  strokeWidth="1.2"
+                />
+                {/* Feltro escuro na base de contato */}
+                <rect x="2" y="120" width="60" height="4" rx="1" fill="#1d1610" />
+              </svg>
             </div>
           )}
         </div>
@@ -251,9 +290,12 @@ export default function TactileBookshelf({
               title="Clique para virar o livro (frente / contracapa)"
               className="book-3d-scene h-28 w-20 shrink-0 cursor-pointer text-left"
             >
-              <div className="book-3d-card h-full w-full" data-flipped={flipped3d}>
+              <div
+                className="book-3d-card h-full w-full"
+                style={{ transform: flipped3d ? 'rotateY(180deg)' : 'rotateY(0deg)' }}
+              >
                 {/* Frente */}
-                <div className="book-3d-face overflow-hidden rounded border border-[var(--border)] bg-[var(--surface-secondary)] shadow-md">
+                <div className="book-3d-face book-3d-front overflow-hidden rounded border border-[var(--border)] bg-[var(--surface-secondary)] shadow-md">
                   {selectedBook.coverUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img

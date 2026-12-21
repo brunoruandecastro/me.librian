@@ -203,12 +203,12 @@ export default function BookDetailPage({ params }: Props) {
                         <div className="book-3d-scene relative aspect-[2/3] w-full">
                           <div
                             className="book-3d-card h-full w-full cursor-pointer"
-                            data-flipped={flipped3d}
+                            style={{ transform: flipped3d ? 'rotateY(180deg)' : 'rotateY(0deg)' }}
                             onClick={() => setFlipped3d((prev) => !prev)}
                             title="Clique para virar o volume (frente / contracapa)"
                           >
                             {/* Frente */}
-                            <div className="book-3d-face overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-secondary)] shadow-[0_20px_50px_-28px_rgba(0,0,0,0.65)]">
+                            <div className="book-3d-face book-3d-front overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-secondary)] shadow-[0_20px_50px_-28px_rgba(0,0,0,0.65)]">
                               {book.coverUrl ? (
                                 // eslint-disable-next-line @next/next/no-img-element
                                 <img

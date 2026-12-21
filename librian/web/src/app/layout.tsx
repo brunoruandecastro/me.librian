@@ -35,7 +35,7 @@ export default function RootLayout({
   return (
     // suppressHydrationWarning: extensões do browser (ex.: LanguageTool) injetam
     // atributos em <html>/<body> antes do React hidratar e geram falso positivo.
-    <html lang="pt-BR" data-theme="dark" suppressHydrationWarning>
+    <html lang="pt-BR" suppressHydrationWarning>
       <body
         className={`${dmSans.variable} ${fraunces.variable} ${geistMono.variable} antialiased`}
         suppressHydrationWarning

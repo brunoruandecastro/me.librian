@@ -1,6 +1,6 @@
 "use client"
 
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 
 export type LibrianTheme = 'dark' | 'paper'
 
@@ -12,28 +12,38 @@ interface ThemeContextType {
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined)
 
+function applyThemeToDom(theme: LibrianTheme) {
+  const root = document.documentElement
+  root.setAttribute('data-theme', theme)
+  root.classList.toggle('theme-paper', theme === 'paper')
+  document.body?.setAttribute('data-theme', theme)
+  document.body?.classList.toggle('theme-paper', theme === 'paper')
+}
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<LibrianTheme>('dark')
 
   useEffect(() => {
     const saved = localStorage.getItem('librian_theme')
-    if (saved === 'paper' || saved === 'dark') {
-      setThemeState(saved)
-      document.documentElement.setAttribute('data-theme', saved)
-    } else {
-      document.documentElement.setAttribute('data-theme', 'dark')
-    }
+    const initial: LibrianTheme = saved === 'paper' ? 'paper' : 'dark'
+    setThemeState(initial)
+    applyThemeToDom(initial)
   }, [])
 
-  const setTheme = (next: LibrianTheme) => {
+  const setTheme = useCallback((next: LibrianTheme) => {
     setThemeState(next)
     localStorage.setItem('librian_theme', next)
-    document.documentElement.setAttribute('data-theme', next)
-  }
+    applyThemeToDom(next)
+  }, [])
 
-  const toggleTheme = () => {
-    setTheme(theme === 'dark' ? 'paper' : 'dark')
-  }
+  const toggleTheme = useCallback(() => {
+    setThemeState((current) => {
+      const next: LibrianTheme = current === 'dark' ? 'paper' : 'dark'
+      localStorage.setItem('librian_theme', next)
+      applyThemeToDom(next)
+      return next
+    })
+  }, [])
 
   return (
     <ThemeContext.Provider value={{ theme, toggleTheme, setTheme }}>
