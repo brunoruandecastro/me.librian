@@ -20,6 +20,8 @@ export interface ShelfSpineBook {
   status: ApiBookStatus | string
   rating?: number
   coverUrl?: string
+  spineColor?: string
+  bindingMaterial?: BindingMaterial | string
   description?: string
   notes?: string
   genre?: string
@@ -68,8 +70,8 @@ export default function TactileBookshelf({
     switch (sortMode) {
       case 'color':
         return copy.sort((a, b) => {
-          const ca = spineAppearance(`${a.title}-${a.author}`, a.pages).bg
-          const cb = spineAppearance(`${b.title}-${b.author}`, b.pages).bg
+          const ca = spineAppearance(`${a.title}-${a.author}`, a.pages, a.spineColor, a.bindingMaterial).bg
+          const cb = spineAppearance(`${b.title}-${b.author}`, b.pages, b.spineColor, b.bindingMaterial).bg
           return ca.localeCompare(cb)
         })
       case 'pages':
@@ -99,7 +101,12 @@ export default function TactileBookshelf({
 
   const selectedBook = orderedBooks.find((b) => b.id === selectedId) ?? orderedBooks[0] ?? null
   const selectedLook = selectedBook
-    ? spineAppearance(`${selectedBook.title}-${selectedBook.author}`, selectedBook.pages)
+    ? spineAppearance(
+        `${selectedBook.title}-${selectedBook.author}`,
+        selectedBook.pages,
+        selectedBook.spineColor,
+        selectedBook.bindingMaterial,
+      )
     : null
 
   if (books.length === 0) {
@@ -139,7 +146,12 @@ export default function TactileBookshelf({
       <div className="px-5 pt-7 pb-0">
         <div className="flex items-end gap-2 sm:gap-2.5 overflow-x-auto pb-1 pt-5 min-h-[238px]">
           {orderedBooks.map((book, idx) => {
-            const look = spineAppearance(`${book.title}-${book.author}`, book.pages)
+            const look = spineAppearance(
+              `${book.title}-${book.author}`,
+              book.pages,
+              book.spineColor,
+              book.bindingMaterial,
+            )
             const isSelected = selectedBook?.id === book.id
             const isReading = book.status === 'READING'
             const isLeaningLast = orderedBooks.length >= 3 && idx === orderedBooks.length - 1 && !isSelected

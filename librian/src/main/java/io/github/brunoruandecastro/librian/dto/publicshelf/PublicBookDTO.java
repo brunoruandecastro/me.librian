@@ -21,6 +21,8 @@ public class PublicBookDTO {
     private String status;
     private String description;
     private String coverUrl;
+    private String spineColor;
+    private String bindingMaterial;
     private Integer rating;
     private Integer pages;
     private String genre;
@@ -38,6 +40,8 @@ public class PublicBookDTO {
                 book.getStatus() != null ? book.getStatus().name() : null,
                 book.getDescription(),
                 book.getCoverUrl(),
+                book.getSpineColor(),
+                book.getBindingMaterial(),
                 book.getRating(),
                 book.getPages(),
                 book.getGenre(),

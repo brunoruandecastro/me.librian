@@ -22,7 +22,7 @@ import {
   UnreadIcon,
   WishlistIcon,
 } from "@/lib/icons"
-import { BOOK_STATUS_OPTIONS, statusLabel } from "@/lib/bookStatus"
+import { BOOK_STATUS_OPTIONS, spineAppearance, statusLabel } from "@/lib/bookStatus"
 import {
   ApiBookStatus,
   Book,
@@ -51,6 +51,7 @@ export default function BookDetailPage({ params }: Props) {
   const [busy, setBusy] = useState(false)
   const [editFocus, setEditFocus] = useState<BookEditFocusField | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [flipped3d, setFlipped3d] = useState(false)
   const [dialog, setDialog] = useState<{ title: string; message: string } | null>(null)
 
   const openEdit = (field: BookEditFocusField = 'title') => setEditFocus(field)
@@ -189,40 +190,96 @@ export default function BookDetailPage({ params }: Props) {
             <div className="space-y-12">
               {/* Hero: capa + identidade */}
               <section className="grid items-start gap-8 md:grid-cols-[minmax(0,220px)_1fr] lg:grid-cols-[minmax(0,260px)_1fr] lg:gap-12">
-                <div className="mx-auto w-full max-w-[260px] md:mx-0">
-                  <div className="group relative aspect-[2/3] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-secondary)] shadow-[0_20px_50px_-28px_rgba(0,0,0,0.65)]">
-                    {book.coverUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={book.coverUrl}
-                        alt={`Capa de ${book.title}`}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
-                        <ImageIcon className="h-10 w-10 text-[var(--text-muted)]" />
-                        <p className="text-sm text-[var(--text-muted)]">Sem capa</p>
+                <div className="mx-auto w-full max-w-[260px] md:mx-0 space-y-3">
+                  {(() => {
+                    const look = spineAppearance(
+                      `${book.title}-${book.author}`,
+                      book.pages,
+                      book.spineColor,
+                      book.bindingMaterial,
+                    )
+                    return (
+                      <>
+                        <div className="book-3d-scene relative aspect-[2/3] w-full">
+                          <div
+                            className="book-3d-card h-full w-full cursor-pointer"
+                            data-flipped={flipped3d}
+                            onClick={() => setFlipped3d((prev) => !prev)}
+                            title="Clique para virar o volume (frente / contracapa)"
+                          >
+                            {/* Frente */}
+                            <div className="book-3d-face overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-secondary)] shadow-[0_20px_50px_-28px_rgba(0,0,0,0.65)]">
+                              {book.coverUrl ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={book.coverUrl}
+                                  alt={`Capa de ${book.title}`}
+                                  className="h-full w-full object-cover"
+                                />
+                              ) : (
+                                <div
+                                  className={`binding-${look.material} flex h-full flex-col justify-between p-6 text-left`}
+                                  style={{ backgroundColor: look.bg, color: look.fg }}
+                                >
+                                  <span className="h-[2px] w-full opacity-65" style={{ backgroundColor: look.foil }} />
+                                  <div>
+                                    <p className="text-xl font-semibold leading-snug" style={{ fontFamily: 'var(--font-serif)' }}>
+                                      {book.title}
+                                    </p>
+                                    <p className="mt-2 text-xs opacity-80">{book.author}</p>
+                                  </div>
+                                  <div className="flex items-center justify-between text-[10px] font-mono opacity-75">
+                                    <span>{book.year || 'LIBR/AN'}</span>
+                                    {book.pages ? <span>{book.pages}p</span> : null}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+
+                            {/* Contracapa */}
+                            <div
+                              className={`book-3d-face book-3d-back binding-${look.material} flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-[var(--accent)]/50 p-6`}
+                              style={{ backgroundColor: look.bg, color: look.fg }}
+                            >
+                              <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-[0.16em] opacity-80">
+                                <span>Contracapa</span>
+                                <span>LIBR/AN</span>
+                              </div>
+                              <p className="line-clamp-8 text-xs leading-relaxed opacity-95">
+                                {book.description || book.notes || `Volume físico de ${book.title}, por ${book.author}.`}
+                              </p>
+                              <div className="border-t border-current/20 pt-3 flex items-center justify-between text-[10px] font-mono opacity-80">
+                                <span>{book.isbn || book.publisher || 'Acervo pessoal'}</span>
+                                {book.pages ? <span>{book.pages} pp.</span> : null}
+                              </div>
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              openEdit('coverUrl')
+                            }}
+                            className="absolute right-3 top-3 z-20 inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-black/55 text-white shadow-lg backdrop-blur-sm transition hover:bg-[var(--accent)] hover:text-[#1a1208] hover:border-[var(--accent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:opacity-50"
+                            title="Editar capa e encadernação"
+                            aria-label="Editar capa e encadernação"
+                          >
+                            <EditIcon className="h-4 w-4" />
+                          </button>
+                        </div>
+
                         <button
                           type="button"
-                          onClick={() => openEdit('coverUrl')}
-                          className="text-xs font-medium text-[var(--accent-light)] underline-offset-2 hover:underline"
+                          onClick={() => setFlipped3d((prev) => !prev)}
+                          className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-mono text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
                         >
-                          Adicionar capa
+                          {flipped3d ? '↻ Ver capa frontal' : '↻ Virar livro (3D)'}
                         </button>
-                      </div>
-                    )}
-
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => openEdit('coverUrl')}
-                      className="absolute right-3 top-3 inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-black/55 text-white shadow-lg backdrop-blur-sm transition hover:bg-[var(--accent)] hover:text-[#1a1208] hover:border-[var(--accent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:opacity-50"
-                      title="Editar capa"
-                      aria-label="Editar capa"
-                    >
-                      <EditIcon className="h-4 w-4" />
-                    </button>
-                  </div>
+                      </>
+                    )
+                  })()}
                 </div>
 
                 <div className="min-w-0 space-y-7">

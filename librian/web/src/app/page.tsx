@@ -6,6 +6,7 @@ import LibraryStats from "@/components/LibraryStats"
 import ShelfSection from "@/components/ShelfSection"
 import HighlightsCarousel from "@/components/HighlightsCarousel"
 import TactileBookshelf from "@/components/TactileBookshelf"
+import NightstandStack from "@/components/NightstandStack"
 import CountUp from "@/components/CountUp"
 import Link from "next/link"
 import { useCallback, useEffect, useState } from "react"
@@ -41,7 +42,7 @@ export default function HomePage() {
   const { open: openShelf } = useShelf()
   const [stats, setStats] = useState<UserStats | null>(null)
   const [shelfPreviewBooks, setShelfPreviewBooks] = useState<Book[]>([])
-  const [readingBooks, setReadingBooks] = useState<UiBook[]>([])
+  const [readingApiBooks, setReadingApiBooks] = useState<Book[]>([])
   const [readHighlights, setReadHighlights] = useState<UiBook[]>([])
   const [recentBooks, setRecentBooks] = useState<UiBook[]>([])
   const [loadingBooks, setLoadingBooks] = useState(true)
@@ -60,7 +61,7 @@ export default function HomePage() {
       setStats(userStats)
       setShelfPreviewBooks(recentPage.content)
       setRecentBooks(recentPage.content.slice(0, 4).map(toUiBook))
-      setReadingBooks(readingPage.content.map(toUiBook))
+      setReadingApiBooks(readingPage.content)
       setReadHighlights(readPage.content.map(toUiBook))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao carregar livros')
@@ -74,7 +75,7 @@ export default function HomePage() {
   }, [loadHome])
 
   const totalBooks = stats?.totalBooks ?? recentBooks.length
-  const readingCount = stats?.readingBooks ?? readingBooks.length
+  const readingCount = stats?.readingBooks ?? readingApiBooks.length
   const readCount = stats?.readBooks ?? readHighlights.length
 
   return (
@@ -186,10 +187,8 @@ export default function HomePage() {
           </div>
         ) : (
           <>
+            {readingApiBooks.length > 0 && <NightstandStack books={readingApiBooks} />}
             {readHighlights.length > 0 && <HighlightsCarousel books={readHighlights} />}
-            {readingBooks.length > 0 && (
-              <ShelfSection title="Lendo agora" books={readingBooks} type="reading" view="grid" />
-            )}
             <ShelfSection title="Na madeira recentemente" books={recentBooks} type="all" view="grid" />
 
             <div className="mt-4 mb-8 flex justify-center">

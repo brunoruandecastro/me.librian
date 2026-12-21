@@ -172,7 +172,12 @@ export default function PublicShelfPage() {
     const displayBooks = books.slice(0, 10)
     let cursorX = 96
     displayBooks.forEach((book) => {
-      const look = spineAppearance(`${book.title}-${book.author}`, book.pages)
+      const look = spineAppearance(
+        `${book.title}-${book.author}`,
+        book.pages,
+        book.spineColor,
+        book.bindingMaterial,
+      )
       const w = Math.round(look.widthPx * 1.45)
       const h = Math.round(look.heightPx * 2.35)
       if (cursorX + w > canvas.width - 96) return

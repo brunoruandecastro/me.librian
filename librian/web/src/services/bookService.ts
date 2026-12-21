@@ -43,6 +43,8 @@ export interface CreateBookData {
   status?: ApiBookStatus;
   description?: string;
   coverUrl?: string;
+  spineColor?: string;
+  bindingMaterial?: 'linen' | 'leather' | 'paper' | 'cloth';
   rating?: number;
   pages?: number;
   notes?: string;
@@ -61,6 +63,8 @@ export interface Book {
   status: ApiBookStatus;
   description?: string;
   coverUrl?: string;
+  spineColor?: string;
+  bindingMaterial?: 'linen' | 'leather' | 'paper' | 'cloth';
   rating?: number;
   pages?: number;
   notes?: string;
@@ -122,6 +126,8 @@ export interface PublicBook {
   status: ApiBookStatus;
   description?: string;
   coverUrl?: string;
+  spineColor?: string;
+  bindingMaterial?: 'linen' | 'leather' | 'paper' | 'cloth';
   rating?: number;
   pages?: number;
   genre?: string;
@@ -447,6 +453,8 @@ class BookService {
       status: book.status,
       description: book.description,
       coverUrl: book.coverUrl,
+      spineColor: book.spineColor,
+      bindingMaterial: book.bindingMaterial,
       rating: book.rating,
       pages: book.pages,
       notes: book.notes,
@@ -466,6 +474,8 @@ class BookService {
       status: book.status,
       description: book.description,
       coverUrl: book.coverUrl,
+      spineColor: book.spineColor,
+      bindingMaterial: book.bindingMaterial,
       rating: book.rating,
       pages: book.pages,
       notes: book.notes,

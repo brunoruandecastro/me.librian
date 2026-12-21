@@ -18,6 +18,13 @@ export function statusLabel(status: string): string {
 
 export type BindingMaterial = 'linen' | 'leather' | 'paper' | 'cloth'
 
+export const BINDING_MATERIAL_OPTIONS: Array<{ value: BindingMaterial; label: string }> = [
+  { value: 'linen', label: 'Linho trançado' },
+  { value: 'leather', label: 'Couro com nervuras' },
+  { value: 'paper', label: 'Papel algodão' },
+  { value: 'cloth', label: 'Capa dura acetinada' },
+]
+
 export interface SpineAppearance {
   bg: string
   fg: string
@@ -27,16 +34,16 @@ export interface SpineAppearance {
   widthPx: number
 }
 
-const BOOKBINDING_SWATCHES: Array<{ bg: string; fg: string; foil: string }> = [
-  { bg: '#74382c', fg: '#f5efe4', foil: '#e0b37e' }, // terracota clássica
-  { bg: '#324838', fg: '#f4efe6', foil: '#d8ab74' }, // verde biblioteca
-  { bg: '#273c4d', fg: '#f4efe6', foil: '#ddb17c' }, // azul prússia
-  { bg: '#9b6a35', fg: '#1a1209', foil: '#382410' }, // ocre envelhecido
-  { bg: '#5a2934', fg: '#f5eee4', foil: '#e3b886' }, // bordô vinho
-  { bg: '#a89272', fg: '#1a140d', foil: '#3b2b1a' }, // linho cru
-  { bg: '#2e2b29', fg: '#f3ece0', foil: '#d4a574' }, // carvão encadernado
-  { bg: '#483447', fg: '#f4eee6', foil: '#dfb27d' }, // ameixa seca
-  { bg: '#6e5239', fg: '#f6efe4', foil: '#e5bc8a' }, // couro caramelo
+export const BOOKBINDING_SWATCHES: Array<{ label: string; bg: string; fg: string; foil: string }> = [
+  { label: 'Terracota', bg: '#74382c', fg: '#f5efe4', foil: '#e0b37e' },
+  { label: 'Verde biblioteca', bg: '#324838', fg: '#f4efe6', foil: '#d8ab74' },
+  { label: 'Azul prússia', bg: '#273c4d', fg: '#f4efe6', foil: '#ddb17c' },
+  { label: 'Ocre envelhecido', bg: '#9b6a35', fg: '#1a1209', foil: '#382410' },
+  { label: 'Bordô vinho', bg: '#5a2934', fg: '#f5eee4', foil: '#e3b886' },
+  { label: 'Linho cru', bg: '#a89272', fg: '#1a140d', foil: '#3b2b1a' },
+  { label: 'Carvão', bg: '#2e2b29', fg: '#f3ece0', foil: '#d4a574' },
+  { label: 'Ameixa seca', bg: '#483447', fg: '#f4eee6', foil: '#dfb27d' },
+  { label: 'Couro caramelo', bg: '#6e5239', fg: '#f6efe4', foil: '#e5bc8a' },
 ]
 
 const MATERIALS: BindingMaterial[] = ['linen', 'leather', 'paper', 'cloth']
@@ -49,22 +56,65 @@ function hashString(seed: string): number {
   return Math.abs(hash)
 }
 
+function isLightHex(hex: string): boolean {
+  const clean = hex.replace('#', '')
+  if (clean.length !== 6) return false
+  const r = parseInt(clean.slice(0, 2), 16)
+  const g = parseInt(clean.slice(2, 4), 16)
+  const b = parseInt(clean.slice(4, 6), 16)
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255
+  return luminance > 0.58
+}
+
 /** Cor de lombada compatível com componentes existentes */
 export function spineColor(seed: string): string {
   return BOOKBINDING_SWATCHES[hashString(seed) % BOOKBINDING_SWATCHES.length].bg
 }
 
-/** Aparência tátil completa da lombada (cor de encadernação, material, altura e espessura) */
-export function spineAppearance(seed: string, pages?: number): SpineAppearance {
+/** Aparência tátil completa da lombada (respeita cor e material personalizados quando definidos) */
+export function spineAppearance(
+  seed: string,
+  pages?: number,
+  customColor?: string | null,
+  customMaterial?: string | null,
+): SpineAppearance {
   const hash = hashString(seed || 'librian')
-  const swatch = BOOKBINDING_SWATCHES[hash % BOOKBINDING_SWATCHES.length]
-  const material = MATERIALS[(hash >> 3) % MATERIALS.length]
-  const heightPx = 178 + (hash % 4) * 14 // 178px .. 220px
+  const defaultSwatch = BOOKBINDING_SWATCHES[hash % BOOKBINDING_SWATCHES.length]
+  const matchedSwatch = customColor
+    ? BOOKBINDING_SWATCHES.find((s) => s.bg.toLowerCase() === customColor.toLowerCase())
+    : undefined
+
+  let bg = defaultSwatch.bg
+  let fg = defaultSwatch.fg
+  let foil = defaultSwatch.foil
+
+  if (matchedSwatch) {
+    bg = matchedSwatch.bg
+    fg = matchedSwatch.fg
+    foil = matchedSwatch.foil
+  } else if (customColor && /^#[0-9a-fA-F]{6}$/.test(customColor)) {
+    bg = customColor
+    const light = isLightHex(customColor)
+    fg = light ? '#1a140d' : '#f4efe6'
+    foil = light ? '#3b2b1a' : '#e0b37e'
+  }
+
+  const material: BindingMaterial =
+    customMaterial === 'linen' ||
+    customMaterial === 'leather' ||
+    customMaterial === 'paper' ||
+    customMaterial === 'cloth'
+      ? customMaterial
+      : MATERIALS[(hash >> 3) % MATERIALS.length]
+
+  const heightPx = 178 + (hash % 4) * 14
   const safePages = pages && pages > 0 ? pages : 220 + (hash % 180)
   const widthPx = Math.max(42, Math.min(72, Math.round(34 + safePages / 14)))
 
   return {
-    ...swatch,
+    bg,
+    fg,
+    foil,
     material,
     heightPx,
     widthPx,

@@ -174,6 +174,14 @@ export default function AppHeader() {
       {isMobileMenuOpen && (
         <div className="lg:hidden mt-4 pb-6 border-t border-border-subtle rounded-2xl mx-2 bg-surface">
           <div className="pt-6 px-4 space-y-3">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="w-full flex items-center justify-between px-4 py-3 text-text-secondary hover:text-accent rounded-2xl border border-[var(--border)] font-mono text-xs"
+            >
+              <span>Tema da estante</span>
+              <span>{theme === 'dark' ? '☀ Papel Claro' : '☾ Tinta Escura'}</span>
+            </button>
             {user ? (
               <>
                 <button
