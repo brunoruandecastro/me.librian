@@ -11,39 +11,34 @@ import {
 } from "@/lib/icons"
 import { useEffect, useState } from "react"
 import { useAuth } from "@/contexts/AuthContext"
-import { API_URLS } from "@/config/apis"
+import { bookService, UserStats } from "@/services/bookService"
 
-interface UserStats {
-  totalBooks: number
-  readBooks: number
-  readingBooks: number
-  ownedBooks: number
-  wishlistBooks: number
-  averageRating: number | null
-  pagesRead: number
+interface LibraryStatsProps {
+  stats?: UserStats | null
+  loading?: boolean
 }
 
-export default function LibraryStats() {
+export default function LibraryStats({ stats: externalStats, loading: externalLoading }: LibraryStatsProps = {}) {
   const { token } = useAuth()
-  const [stats, setStats] = useState<UserStats | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [internalStats, setInternalStats] = useState<UserStats | null>(null)
+  const [internalLoading, setInternalLoading] = useState(externalStats === undefined)
 
   useEffect(() => {
-    if (!token) return
+    if (externalStats !== undefined || !token) return
     const load = async () => {
       try {
-        const response = await fetch(`${API_URLS.INTERNAL}/users/stats`, {
-          headers: { Authorization: `Bearer ${token}` },
-        })
-        if (response.ok) {
-          setStats(await response.json())
-        }
+        setInternalStats(await bookService.getUserStats())
+      } catch {
+        setInternalStats(null)
       } finally {
-        setLoading(false)
+        setInternalLoading(false)
       }
     }
     load()
-  }, [token])
+  }, [token, externalStats])
+
+  const stats = externalStats !== undefined ? externalStats : internalStats
+  const loading = externalLoading !== undefined ? externalLoading : internalLoading
 
   if (loading || !stats) {
     return (

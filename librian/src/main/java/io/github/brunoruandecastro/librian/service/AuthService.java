@@ -8,8 +8,11 @@ import java.util.Date;
 import java.util.HexFormat;
 import java.util.UUID;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +34,8 @@ import io.github.brunoruandecastro.librian.repository.UserRepository;
 
 @Service
 public class AuthService {
+
+    private static final Logger log = LoggerFactory.getLogger(AuthService.class);
 
     private final UserRepository userRepository;
     private final MagicLinkTokenRepository magicLinkTokenRepository;
@@ -150,6 +155,10 @@ public class AuthService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Email ainda não confirmado");
         }
 
+        if (user.hasPassword()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Senha já definida para esta conta");
+        }
+
         user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
         userRepository.save(user);
 
@@ -188,6 +197,15 @@ public class AuthService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
         return toProfile(user);
+    }
+
+    @Scheduled(fixedDelayString = "${librian.magic-link.cleanup-interval-ms:3600000}")
+    @Transactional
+    public void purgeExpiredMagicLinks() {
+        int removed = magicLinkTokenRepository.deleteExpiredOrUsed(new Date());
+        if (removed > 0) {
+            log.info("Removed {} expired or used magic link tokens", removed);
+        }
     }
 
     private AuthProfileResponseDTO toProfile(User user) {

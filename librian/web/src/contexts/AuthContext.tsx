@@ -27,6 +27,18 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
 const API_BASE = API_URLS.INTERNAL
 
+async function extractErrorMessage(response: Response, fallback: string): Promise<string> {
+  try {
+    const data = await response.json()
+    if (typeof data?.message === 'string' && data.message.trim()) {
+      return data.message
+    }
+  } catch {
+    // ignore non-JSON body
+  }
+  return fallback
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [token, setToken] = useState<string | null>(null)
@@ -36,6 +48,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     setMounted(true)
   }, [])
+
+  useEffect(() => {
+    if (!mounted) return
+    const handleUnauthorized = () => {
+      localStorage.removeItem('auth_token')
+      setToken(null)
+      setUser(null)
+      setLoading(false)
+    }
+    window.addEventListener('librian:unauthorized', handleUnauthorized)
+    return () => window.removeEventListener('librian:unauthorized', handleUnauthorized)
+  }, [mounted])
 
   useEffect(() => {
     if (!mounted) return
@@ -98,8 +122,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         body: JSON.stringify({ email, password }),
       })
       if (!response.ok) {
-        const text = await response.text()
-        throw new Error(text || 'Falha no login')
+        throw new Error(await extractErrorMessage(response, 'Falha no login'))
       }
       const data = await response.json()
       persistSession(data.token, data.user)
@@ -115,7 +138,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       body: JSON.stringify({ email, name }),
     })
     if (!response.ok) {
-      throw new Error('Não foi possível enviar o magic link')
+      throw new Error(await extractErrorMessage(response, 'Não foi possível enviar o magic link'))
     }
     return response.json()
   }
@@ -129,7 +152,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         body: JSON.stringify({ setupToken, password }),
       })
       if (!response.ok) {
-        throw new Error('Não foi possível definir a senha')
+        throw new Error(await extractErrorMessage(response, 'Não foi possível definir a senha'))
       }
       const data = await response.json()
       persistSession(data.token, data.user)

@@ -6,40 +6,33 @@ import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import io.github.brunoruandecastro.librian.dto.user.UserCreateRequestDTO;
-import io.github.brunoruandecastro.librian.dto.user.UserCreateResponseDTO;
 import io.github.brunoruandecastro.librian.dto.user.UserStatsResponseDTO;
 import io.github.brunoruandecastro.librian.entity.User;
-import io.github.brunoruandecastro.librian.enums.BookStatus;
-import io.github.brunoruandecastro.librian.extensions.UserMapper;
 import io.github.brunoruandecastro.librian.repository.BookRepository;
+import io.github.brunoruandecastro.librian.repository.BookRepository.BookStatsProjection;
 import io.github.brunoruandecastro.librian.repository.UserRepository;
 
 @Service
 public class UserService {
 
     private final UserRepository userRepository;
-    private final UserMapper userMapper;
     private final BookRepository bookRepository;
 
-    public UserService(UserRepository userRepository, UserMapper userMapper, BookRepository bookRepository) {
+    public UserService(UserRepository userRepository, BookRepository bookRepository) {
         this.userRepository = userRepository;
-        this.userMapper = userMapper;
         this.bookRepository = bookRepository;
     }
 
-    public UserCreateResponseDTO registerUser(UserCreateRequestDTO userCreateRequestDTO) {
-        User user = userMapper.toEntity(userCreateRequestDTO);
-        return userMapper.toResponse(userRepository.save(user));
-    }
-
+    @Transactional(readOnly = true)
     public User getById(UUID id) {
         return userRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
     }
 
+    @Transactional(readOnly = true)
     public UserStatsResponseDTO getStats(UUID userId) {
         User user = getById(userId);
         String joinDate = user.getCreatedAt()
@@ -48,20 +41,23 @@ public class UserService {
                 .toLocalDate()
                 .format(DateTimeFormatter.ISO_LOCAL_DATE);
 
-        Double averageRating = bookRepository.averageRatingByUserId(userId);
-        Long pagesRead = bookRepository.sumPagesReadByUserId(userId);
+        BookStatsProjection agg = bookRepository.aggregateStatsByUserId(userId);
+        Double averageRating = agg != null ? agg.getAverageRating() : null;
 
         return new UserStatsResponseDTO(
-                bookRepository.countByUserId(userId),
-                bookRepository.countByUserIdAndStatus(userId, BookStatus.READ),
-                bookRepository.countByUserIdAndStatus(userId, BookStatus.READING)
-                        + bookRepository.countByUserIdAndStatus(userId, BookStatus.PAUSED_READING),
-                bookRepository.countByUserIdAndStatus(userId, BookStatus.OWNED),
-                bookRepository.countByUserIdAndStatus(userId, BookStatus.WISHLIST),
-                bookRepository.countByUserIdAndStatus(userId, BookStatus.DONATING),
-                bookRepository.countByUserIdAndStatus(userId, BookStatus.SELLING),
+                zeroIfNull(agg != null ? agg.getTotalBooks() : null),
+                zeroIfNull(agg != null ? agg.getReadBooks() : null),
+                zeroIfNull(agg != null ? agg.getReadingBooks() : null),
+                zeroIfNull(agg != null ? agg.getOwnedBooks() : null),
+                zeroIfNull(agg != null ? agg.getWishlistBooks() : null),
+                zeroIfNull(agg != null ? agg.getDonatingBooks() : null),
+                zeroIfNull(agg != null ? agg.getSellingBooks() : null),
                 averageRating != null ? Math.round(averageRating * 10.0) / 10.0 : null,
-                pagesRead != null ? pagesRead : 0L,
+                zeroIfNull(agg != null ? agg.getPagesRead() : null),
                 joinDate);
+    }
+
+    private static long zeroIfNull(Long value) {
+        return value != null ? value : 0L;
     }
 }

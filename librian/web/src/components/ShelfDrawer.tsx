@@ -14,15 +14,19 @@ export default function ShelfDrawer() {
   const { isOpen, close } = useShelf()
   const router = useRouter()
   const [books, setBooks] = useState<Book[]>([])
+  const [totalBooks, setTotalBooks] = useState(0)
   const [loading, setLoading] = useState(false)
 
   const loadBooks = useCallback(async () => {
     if (!user) return
     try {
       setLoading(true)
-      setBooks(await bookService.getAllBooks())
+      const page = await bookService.getBooks({ page: 0, size: 18 })
+      setBooks(page.content)
+      setTotalBooks(page.totalElements)
     } catch {
       setBooks([])
+      setTotalBooks(0)
     } finally {
       setLoading(false)
     }
@@ -187,9 +191,9 @@ export default function ShelfDrawer() {
               )}
 
               <div className="mt-3 h-2 rounded-full bg-[#4a3b2c] shadow" />
-              {books.length > 18 && (
+              {totalBooks > books.length && (
                 <p className="mt-3 text-center text-xs text-[var(--text-muted)]">
-                  +{books.length - 18} na estante completa
+                  +{totalBooks - books.length} na estante completa
                 </p>
               )}
             </div>
