@@ -45,46 +45,6 @@
   --radius-panel: 1.25rem;
 }
 
-html[data-theme="paper"],
-html.theme-paper,
-body.theme-paper {
-  /* Papel Algodão & Carvalho Claro — leitura diurna */
-  --background: #f4eee3;
-  --background-elevated: #ece3d3;
-  --surface: #faf6ee;
-  --surface-secondary: #e8decd;
-  --surface-input: #ffffff;
-  --accent: #a4642a;
-  --accent-light: #8a511e;
-  --accent-dark: #7d481a;
-  --accent-muted: rgba(164, 100, 42, 0.14);
-
-  --text-primary: #1d1711;
-  --text-secondary: #564a3e;
-  --text-muted: #7b6d5e;
-
-  --border: #d2c5b0;
-  --border-light: #e0d5c3;
-  --border-subtle: #dfd5c4;
-  --border-strong: #b6a58c;
-
-  --card-background: #faf6ee;
-  --card-border: #d8ccb8;
-  --card-shadow: 0 2px 0 rgba(48, 34, 18, 0.12);
-
-  --hover: #ede4d4;
-  --active: #e2d5c0;
-
-  --success: #2a7f5b;
-  --success-light: #e4f3ec;
-  --warning: #a6691c;
-  --warning-light: #fbf1df;
-  --info: #2d6599;
-  --info-light: #e7f1fa;
-  --danger: #b54343;
-  --danger-light: #fbeaea;
-}
-
 @theme inline {
   --color-background: var(--background);
   --color-surface: var(--surface);
@@ -230,13 +190,6 @@ body {
   border-top: 2px solid var(--accent);
   border-bottom: 1px solid #16100a;
   box-shadow: 0 8px 16px rgba(0, 0, 0, 0.5);
-}
-
-html[data-theme="paper"] .shelf-wood-ledge,
-html.theme-paper .shelf-wood-ledge {
-  background-color: #bfa07c;
-  border-bottom-color: #8f7250;
-  box-shadow: 0 6px 12px rgba(48, 34, 18, 0.22);
 }
 
 /* Livro 3D flip (frente / contracapa) */

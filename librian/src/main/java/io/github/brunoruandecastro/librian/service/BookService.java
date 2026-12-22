@@ -106,9 +106,35 @@ public class BookService {
         int safeSize = Math.min(Math.max(size, 1), 50);
         String query = q != null && !q.isBlank() ? q.trim() : null;
 
-        Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "updatedAt"));
+        Pageable pageable = PageRequest.of(
+                safePage,
+                safeSize,
+                Sort.by(
+                        Sort.Order.asc("shelfPosition").nullsLast(),
+                        Sort.Order.desc("updatedAt")));
         Page<Book> result = bookRepository.searchByUser(userId, status, shelfId, query, pageable);
         return PageResponseDTO.from(result.map(bookMapper::toResponse));
+    }
+
+    @Transactional
+    public void reorderBooks(List<UUID> bookIds, UUID userId) {
+        if (bookIds == null || bookIds.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Lista de livros vazia");
+        }
+        List<Book> books = bookRepository.findAllById(bookIds);
+        java.util.Map<UUID, Book> byId = new java.util.HashMap<>();
+        for (Book book : books) {
+            assertOwnership(book, userId);
+            byId.put(book.getId(), book);
+        }
+        int position = 0;
+        for (UUID id : bookIds) {
+            Book book = byId.get(id);
+            if (book != null) {
+                book.setShelfPosition(position++);
+            }
+        }
+        bookRepository.saveAll(byId.values());
     }
 
     @Transactional(readOnly = true)

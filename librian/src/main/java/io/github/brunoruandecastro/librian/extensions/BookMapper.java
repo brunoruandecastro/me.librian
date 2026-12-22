@@ -48,6 +48,7 @@ public class BookMapper implements BaseMapper<BookCreateRequestDTO, Book, BookCr
         res.setCoverUrl(entity.getCoverUrl());
         res.setSpineColor(entity.getSpineColor());
         res.setBindingMaterial(entity.getBindingMaterial());
+        res.setShelfPosition(entity.getShelfPosition());
         res.setYear(entity.getYear());
         res.setStatus(entity.getStatus() != null ? entity.getStatus().name() : null);
         res.setRating(entity.getRating());

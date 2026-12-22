@@ -29,7 +29,7 @@ type DialogState = {
 
 type StatusFilter = 'ALL' | ApiBookStatus
 
-const PAGE_SIZE = 8
+const PAGE_SIZE = 16
 
 function ShelfPageContent() {
   const searchParams = useSearchParams()
@@ -296,9 +296,19 @@ function ShelfPageContent() {
         <div className="mb-8 space-y-4">
           <TactileBookshelf
             books={books}
+            booksPerShelf={8}
             headerLabel={`${pageMeta.totalElements} volume(s) na madeira`}
             emptyMessage="Sua estante ainda está vazia."
             busyBookId={busyId}
+            onReorder={async (orderedIds) => {
+              await bookService.reorderBooks(orderedIds)
+              const byId = new Map(books.map((b) => [b.id, b]))
+              const reordered: Book[] = orderedIds.flatMap((id, idx) => {
+                const found = byId.get(id)
+                return found ? [{ ...found, shelfPosition: idx }] : []
+              })
+              setBooks(reordered)
+            }}
             onStatusChange={(spineBook, status) => {
               const target = books.find((b) => b.id === spineBook.id)
               if (target) {

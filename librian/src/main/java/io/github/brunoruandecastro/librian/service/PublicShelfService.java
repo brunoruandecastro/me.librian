@@ -79,7 +79,12 @@ public class PublicShelfService {
         int safeSize = Math.min(Math.max(size, 1), 50);
         String query = q != null && !q.isBlank() ? q.trim() : null;
 
-        Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "updatedAt"));
+        Pageable pageable = PageRequest.of(
+                safePage,
+                safeSize,
+                Sort.by(
+                        Sort.Order.asc("shelfPosition").nullsLast(),
+                        Sort.Order.desc("updatedAt")));
         Page<Book> result = bookRepository.searchByUser(user.getId(), status, shelfId, query, pageable);
         return PageResponseDTO.from(result.map(PublicBookDTO::from));
     }

@@ -22,6 +22,7 @@ export interface ShelfSpineBook {
   coverUrl?: string
   spineColor?: string
   bindingMaterial?: BindingMaterial | string
+  shelfPosition?: number
   description?: string
   notes?: string
   genre?: string
@@ -30,7 +31,7 @@ export interface ShelfSpineBook {
 type ShelfSortMode = 'default' | 'color' | 'pages' | 'author' | 'year'
 
 const SORT_LABELS: Array<{ id: ShelfSortMode; label: string }> = [
-  { id: 'default', label: 'Recentes' },
+  { id: 'default', label: 'Minha ordem' },
   { id: 'color', label: 'Cor' },
   { id: 'pages', label: 'Páginas' },
   { id: 'author', label: 'Autor' },
@@ -49,8 +50,70 @@ interface TactileBookshelfProps {
   emptyMessage?: string
   showDetailLinks?: boolean
   onStatusChange?: (book: ShelfSpineBook, status: ApiBookStatus) => Promise<void> | void
+  onReorder?: (orderedIds: string[]) => Promise<void> | void
   busyBookId?: string | null
   headerLabel?: string
+  booksPerShelf?: number
+}
+
+function BrassBookend({ idSuffix }: { idSuffix: string }) {
+  const bodyGrad = `brass-body-${idSuffix}`
+  const edgeGrad = `brass-edge-${idSuffix}`
+  return (
+    <div
+      aria-hidden="true"
+      className="ml-1 shrink-0 flex items-end select-none"
+      style={{ height: '132px' }}
+    >
+      <svg
+        width="64"
+        height="126"
+        viewBox="0 0 64 126"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        className="block drop-shadow-[2px_4px_6px_rgba(0,0,0,0.45)]"
+      >
+        <defs>
+          <linearGradient id={bodyGrad} x1="0" y1="0" x2="64" y2="126" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#e6c396" />
+            <stop offset="48%" stopColor="#c5945c" />
+            <stop offset="100%" stopColor="#8f6335" />
+          </linearGradient>
+          <linearGradient id={edgeGrad} x1="0" y1="0" x2="0" y2="126" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#f3dab6" />
+            <stop offset="100%" stopColor="#7a5128" />
+          </linearGradient>
+        </defs>
+        <path
+          d="M4 12C4 8.68629 6.68629 6 10 6H14V120H4V12Z"
+          fill={`url(#${edgeGrad})`}
+          stroke="#5c3c1c"
+          strokeWidth="1.2"
+        />
+        <path
+          d="M14 20C34 20 50 38 50 62V112H14V20Z"
+          fill={`url(#${bodyGrad})`}
+          stroke="#5c3c1c"
+          strokeWidth="1.2"
+        />
+        <path
+          d="M21 36C33 37 41 48 41 63V104H21V36Z"
+          fill="var(--background-elevated)"
+          stroke="#6d4924"
+          strokeWidth="1.2"
+        />
+        <path d="M21 68H41" stroke="#b3824f" strokeWidth="1.5" />
+        <circle cx="31" cy="52" r="4.5" stroke="#c5945c" strokeWidth="1.5" />
+        <path
+          d="M2 112H58L62 120H2V112Z"
+          fill={`url(#${bodyGrad})`}
+          stroke="#5c3c1c"
+          strokeWidth="1.2"
+        />
+        <rect x="2" y="120" width="60" height="4" rx="1" fill="#1d1610" />
+      </svg>
+    </div>
+  )
 }
 
 export default function TactileBookshelf({
@@ -58,15 +121,25 @@ export default function TactileBookshelf({
   emptyMessage = "Nenhum volume nesta prateleira ainda.",
   showDetailLinks = true,
   onStatusChange,
+  onReorder,
   busyBookId,
   headerLabel,
+  booksPerShelf = 8,
 }: TactileBookshelfProps) {
   const [sortMode, setSortMode] = useState<ShelfSortMode>('default')
+  const [localBooks, setLocalBooks] = useState<ShelfSpineBook[]>(books)
   const [selectedId, setSelectedId] = useState<string | null>(books[0]?.id ?? null)
   const [flipped3d, setFlipped3d] = useState(false)
+  const [draggingId, setDraggingId] = useState<string | null>(null)
+  const [dragOverId, setDragOverId] = useState<string | null>(null)
+  const [savingOrder, setSavingOrder] = useState(false)
+
+  useEffect(() => {
+    setLocalBooks(books)
+  }, [books])
 
   const orderedBooks = useMemo(() => {
-    const copy = [...books]
+    const copy = [...localBooks]
     switch (sortMode) {
       case 'color':
         return copy.sort((a, b) => {
@@ -83,7 +156,16 @@ export default function TactileBookshelf({
       default:
         return copy
     }
-  }, [books, sortMode])
+  }, [localBooks, sortMode])
+
+  const shelves = useMemo(() => {
+    const size = Math.max(4, booksPerShelf)
+    const rows: ShelfSpineBook[][] = []
+    for (let i = 0; i < orderedBooks.length; i += size) {
+      rows.push(orderedBooks.slice(i, i + size))
+    }
+    return rows
+  }, [orderedBooks, booksPerShelf])
 
   useEffect(() => {
     if (orderedBooks.length === 0) {
@@ -99,7 +181,45 @@ export default function TactileBookshelf({
     setFlipped3d(false)
   }, [selectedId])
 
+  const canDrag = Boolean(onReorder) && sortMode === 'default'
+
+  const persistOrder = async (nextList: ShelfSpineBook[]) => {
+    setLocalBooks(nextList)
+    if (!onReorder) return
+    try {
+      setSavingOrder(true)
+      await onReorder(nextList.map((b) => b.id))
+    } finally {
+      setSavingOrder(false)
+    }
+  }
+
+  const moveBook = async (sourceId: string, targetId: string) => {
+    if (sourceId === targetId) return
+    const current = [...orderedBooks]
+    const fromIdx = current.findIndex((b) => b.id === sourceId)
+    const toIdx = current.findIndex((b) => b.id === targetId)
+    if (fromIdx === -1 || toIdx === -1) return
+    const [moved] = current.splice(fromIdx, 1)
+    current.splice(toIdx, 0, moved)
+    setSortMode('default')
+    await persistOrder(current)
+  }
+
+  const shiftSelected = async (delta: -1 | 1) => {
+    if (!selectedBook) return
+    const current = [...orderedBooks]
+    const idx = current.findIndex((b) => b.id === selectedBook.id)
+    const targetIdx = idx + delta
+    if (idx === -1 || targetIdx < 0 || targetIdx >= current.length) return
+    const [moved] = current.splice(idx, 1)
+    current.splice(targetIdx, 0, moved)
+    setSortMode('default')
+    await persistOrder(current)
+  }
+
   const selectedBook = orderedBooks.find((b) => b.id === selectedId) ?? orderedBooks[0] ?? null
+  const selectedIndex = selectedBook ? orderedBooks.findIndex((b) => b.id === selectedBook.id) : -1
   const selectedLook = selectedBook
     ? spineAppearance(
         `${selectedBook.title}-${selectedBook.author}`,
@@ -119,10 +239,22 @@ export default function TactileBookshelf({
 
   return (
     <div className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--background-elevated)]">
+      {/* Barra superior: título + ordenação física */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-5 py-3 text-xs text-[var(--text-muted)]">
-        <span className="font-mono uppercase tracking-[0.16em] text-[var(--accent-light)]">
-          {headerLabel || 'Prateleira'}
-        </span>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="font-mono uppercase tracking-[0.16em] text-[var(--accent-light)]">
+            {headerLabel || 'Estante'}
+          </span>
+          {canDrag && (
+            <span className="hidden md:inline text-[11px] text-[var(--text-muted)]">
+              · Arraste qualquer lombada para mudar de posição
+            </span>
+          )}
+          {savingOrder && (
+            <span className="text-[11px] font-mono text-[var(--accent)]">Salvando ordem…</span>
+          )}
+        </div>
+
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="mr-1 hidden sm:inline">Ordenar:</span>
           {SORT_LABELS.map((item) => (
@@ -139,151 +271,152 @@ export default function TactileBookshelf({
               {item.label}
             </button>
           ))}
-        </div>
-      </div>
-
-      {/* Prateleira física de lombadas + aparador de latão */}
-      <div className="px-5 pt-7 pb-0">
-        <div className="flex items-end gap-2 sm:gap-2.5 overflow-x-auto pb-1 pt-5 min-h-[238px]">
-          {orderedBooks.map((book, idx) => {
-            const look = spineAppearance(
-              `${book.title}-${book.author}`,
-              book.pages,
-              book.spineColor,
-              book.bindingMaterial,
-            )
-            const isSelected = selectedBook?.id === book.id
-            const isReading = book.status === 'READING'
-            const isLeaningLast = orderedBooks.length >= 3 && idx === orderedBooks.length - 1 && !isSelected
-
-            return (
-              <button
-                key={book.id}
-                type="button"
-                data-selected={isSelected}
-                onClick={() => setSelectedId(book.id)}
-                title={`${book.title} — ${book.author}`}
-                className={`book-spine binding-${look.material} shrink-0 flex flex-col items-center justify-between py-3 px-1.5 cursor-pointer select-none focus-visible:outline-2`}
-                style={{
-                  width: `${look.widthPx}px`,
-                  height: `${look.heightPx}px`,
-                  backgroundColor: look.bg,
-                  color: look.fg,
-                  marginLeft: isLeaningLast ? '10px' : undefined,
-                  transform: isLeaningLast ? 'rotate(-7deg) translateY(2px)' : undefined,
-                  transformOrigin: 'bottom left',
-                }}
-              >
-                {isReading && (
-                  <span
-                    aria-label="Lendo agora"
-                    className="pointer-events-none absolute -top-3 right-2 h-5 w-2 bg-[var(--accent)]"
-                    style={{
-                      clipPath: 'polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%)',
-                    }}
-                  />
-                )}
-
-                <span
-                  className="w-3/4 h-[1.5px] opacity-65 shrink-0"
-                  style={{ backgroundColor: look.foil }}
-                />
-
-                <span
-                  className="book-spine-text text-[11px] font-semibold tracking-wide truncate max-h-[120px] px-0.5"
-                  style={{ fontFamily: 'var(--font-serif)' }}
-                >
-                  {book.title}
-                </span>
-
-                <span className="flex flex-col items-center gap-1 shrink-0 w-full">
-                  {book.year && (
-                    <span className="text-[9px] font-mono opacity-75 leading-none">
-                      {book.year}
-                    </span>
-                  )}
-                  <span
-                    className="w-3/4 h-[1.5px] opacity-65"
-                    style={{ backgroundColor: look.foil }}
-                  />
-                </span>
-              </button>
-            )
-          })}
-
-          {/* Aparador arquitetônico de latão escovado (bookend) */}
-          {orderedBooks.length >= 3 && (
-            <div
-              aria-hidden="true"
-              className="ml-1 shrink-0 flex items-end select-none"
-              style={{ height: '132px' }}
+          {onReorder && sortMode !== 'default' && (
+            <button
+              type="button"
+              disabled={savingOrder}
+              onClick={async () => {
+                await persistOrder(orderedBooks)
+                setSortMode('default')
+              }}
+              className="ml-1 rounded-md border border-[var(--accent)]/60 bg-[var(--accent-muted)] px-2.5 py-1 font-mono text-[11px] font-semibold text-[var(--accent-light)] transition hover:bg-[var(--accent)]/25 cursor-pointer"
             >
-              <svg
-                width="64"
-                height="126"
-                viewBox="0 0 64 126"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-                className="block drop-shadow-[2px_4px_6px_rgba(0,0,0,0.45)]"
-              >
-                <defs>
-                  <linearGradient id="brass-body" x1="0" y1="0" x2="64" y2="126" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stopColor="#e6c396" />
-                    <stop offset="48%" stopColor="#c5945c" />
-                    <stop offset="100%" stopColor="#8f6335" />
-                  </linearGradient>
-                  <linearGradient id="brass-edge" x1="0" y1="0" x2="0" y2="126" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stopColor="#f3dab6" />
-                    <stop offset="100%" stopColor="#7a5128" />
-                  </linearGradient>
-                </defs>
-                {/* Chapa vertical de apoio encostada no livro */}
-                <path
-                  d="M4 12C4 8.68629 6.68629 6 10 6H14V120H4V12Z"
-                  fill="url(#brass-edge)"
-                  stroke="#5c3c1c"
-                  strokeWidth="1.2"
-                />
-                {/* Arco Art Déco vazado */}
-                <path
-                  d="M14 20C34 20 50 38 50 62V112H14V20Z"
-                  fill="url(#brass-body)"
-                  stroke="#5c3c1c"
-                  strokeWidth="1.2"
-                />
-                {/* Recorte interno arquitetônico */}
-                <path
-                  d="M21 36C33 37 41 48 41 63V104H21V36Z"
-                  fill="var(--background-elevated)"
-                  stroke="#6d4924"
-                  strokeWidth="1.2"
-                />
-                {/* Detalhe geométrico interno em latão */}
-                <path d="M21 68H41" stroke="#b3824f" strokeWidth="1.5" />
-                <circle cx="31" cy="52" r="4.5" stroke="#c5945c" strokeWidth="1.5" />
-                {/* Base pesada chanfrada */}
-                <path
-                  d="M2 112H58L62 120H2V112Z"
-                  fill="url(#brass-body)"
-                  stroke="#5c3c1c"
-                  strokeWidth="1.2"
-                />
-                {/* Feltro escuro na base de contato */}
-                <rect x="2" y="120" width="60" height="4" rx="1" fill="#1d1610" />
-              </svg>
-            </div>
+              Fixar ordem
+            </button>
           )}
         </div>
       </div>
 
-      {/* Prateleira de madeira nogueira com filete de latão */}
-      <div className="shelf-wood-ledge w-full" />
+      {/* Estante com múltiplas prateleiras físicas empilhadas */}
+      <div className="divide-y divide-[var(--border-subtle)]/60">
+        {shelves.map((rowBooks, shelfIndex) => (
+          <div key={shelfIndex} className="relative">
+            {shelves.length > 1 && (
+              <div className="px-5 pt-3 text-[10px] font-mono uppercase tracking-[0.18em] text-[var(--text-muted)]">
+                Prateleira {shelfIndex + 1}
+              </div>
+            )}
+            <div className="px-5 pt-4 pb-0">
+              <div className="flex items-end gap-2 sm:gap-2.5 overflow-x-auto pb-1 pt-5 min-h-[234px]">
+                {rowBooks.map((book, idx) => {
+                  const look = spineAppearance(
+                    `${book.title}-${book.author}`,
+                    book.pages,
+                    book.spineColor,
+                    book.bindingMaterial,
+                  )
+                  const isSelected = selectedBook?.id === book.id
+                  const isReading = book.status === 'READING'
+                  const isDragging = draggingId === book.id
+                  const isDragTarget = dragOverId === book.id && draggingId && draggingId !== book.id
+                  const isLeaningLast =
+                    rowBooks.length >= 3 && idx === rowBooks.length - 1 && !isSelected && !isDragging
 
-      {/* Bandeja de leitura do volume puxado com livro 3D giratório */}
+                  return (
+                    <button
+                      key={book.id}
+                      type="button"
+                      draggable={canDrag}
+                      data-selected={isSelected}
+                      onClick={() => setSelectedId(book.id)}
+                      onDragStart={(e) => {
+                        if (!canDrag) return
+                        setDraggingId(book.id)
+                        e.dataTransfer.effectAllowed = 'move'
+                        e.dataTransfer.setData('text/plain', book.id)
+                      }}
+                      onDragOver={(e) => {
+                        if (!canDrag || !draggingId || draggingId === book.id) return
+                        e.preventDefault()
+                        e.dataTransfer.dropEffect = 'move'
+                        if (dragOverId !== book.id) setDragOverId(book.id)
+                      }}
+                      onDragLeave={() => {
+                        if (dragOverId === book.id) setDragOverId(null)
+                      }}
+                      onDrop={(e) => {
+                        if (!canDrag) return
+                        e.preventDefault()
+                        const sourceId = draggingId || e.dataTransfer.getData('text/plain')
+                        setDraggingId(null)
+                        setDragOverId(null)
+                        if (sourceId) {
+                          void moveBook(sourceId, book.id)
+                        }
+                      }}
+                      onDragEnd={() => {
+                        setDraggingId(null)
+                        setDragOverId(null)
+                      }}
+                      title={
+                        canDrag
+                          ? `${book.title} — ${book.author} (clique para abrir ou arraste para mover)`
+                          : `${book.title} — ${book.author}`
+                      }
+                      className={`book-spine binding-${look.material} shrink-0 flex flex-col items-center justify-between py-3 px-1.5 select-none focus-visible:outline-2 ${
+                        canDrag ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
+                      } ${isDragging ? 'opacity-45 scale-95' : ''}`}
+                      style={{
+                        width: `${look.widthPx}px`,
+                        height: `${look.heightPx}px`,
+                        backgroundColor: look.bg,
+                        color: look.fg,
+                        marginLeft: isLeaningLast ? '10px' : undefined,
+                        transform: isLeaningLast ? 'rotate(-7deg) translateY(2px)' : undefined,
+                        transformOrigin: 'bottom left',
+                        boxShadow: isDragTarget ? 'inset 4px 0 0 0 var(--accent), 0 0 0 2px var(--accent)' : undefined,
+                      }}
+                    >
+                      {isReading && (
+                        <span
+                          aria-label="Lendo agora"
+                          className="pointer-events-none absolute -top-3 right-2 h-5 w-2 bg-[var(--accent)]"
+                          style={{
+                            clipPath: 'polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%)',
+                          }}
+                        />
+                      )}
+
+                      <span
+                        className="w-3/4 h-[1.5px] opacity-65 shrink-0"
+                        style={{ backgroundColor: look.foil }}
+                      />
+
+                      <span
+                        className="book-spine-text text-[11px] font-semibold tracking-wide truncate max-h-[120px] px-0.5"
+                        style={{ fontFamily: 'var(--font-serif)' }}
+                      >
+                        {book.title}
+                      </span>
+
+                      <span className="flex flex-col items-center gap-1 shrink-0 w-full">
+                        {book.year && (
+                          <span className="text-[9px] font-mono opacity-75 leading-none">
+                            {book.year}
+                          </span>
+                        )}
+                        <span
+                          className="w-3/4 h-[1.5px] opacity-65"
+                          style={{ backgroundColor: look.foil }}
+                        />
+                      </span>
+                    </button>
+                  )
+                })}
+
+                {rowBooks.length >= 3 && <BrassBookend idSuffix={`s${shelfIndex}`} />}
+              </div>
+            </div>
+
+            <div className="shelf-wood-ledge w-full" />
+          </div>
+        ))}
+      </div>
+
+      {/* Bandeja de leitura do volume puxado com livro 3D + controles de posição */}
       {selectedBook && selectedLook && (
         <div className="flex flex-col gap-5 border-t border-[var(--border-subtle)] bg-[var(--surface)] p-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-start gap-4">
-            {/* Capa 3D interativa (clique para virar frente/contracapa) */}
             <button
               type="button"
               onClick={() => setFlipped3d((f) => !f)}
@@ -294,7 +427,6 @@ export default function TactileBookshelf({
                 className="book-3d-card h-full w-full"
                 style={{ transform: flipped3d ? 'rotateY(180deg)' : 'rotateY(0deg)' }}
               >
-                {/* Frente */}
                 <div className="book-3d-face book-3d-front overflow-hidden rounded border border-[var(--border)] bg-[var(--surface-secondary)] shadow-md">
                   {selectedBook.coverUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -323,7 +455,6 @@ export default function TactileBookshelf({
                   )}
                 </div>
 
-                {/* Contracapa */}
                 <div
                   className={`book-3d-face book-3d-back binding-${selectedLook.material} flex h-full w-full flex-col justify-between overflow-hidden rounded border border-[var(--accent)]/50 p-2`}
                   style={{
@@ -368,7 +499,30 @@ export default function TactileBookshelf({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {onReorder && (
+              <div className="inline-flex items-center rounded-xl border border-[var(--border)] overflow-hidden">
+                <button
+                  type="button"
+                  disabled={savingOrder || selectedIndex <= 0}
+                  onClick={() => void shiftSelected(-1)}
+                  title="Mover para a esquerda na estante"
+                  className="px-2.5 py-2 text-xs font-mono text-[var(--text-secondary)] hover:bg-[var(--hover)] hover:text-[var(--accent)] disabled:opacity-35 cursor-pointer"
+                >
+                  ←
+                </button>
+                <button
+                  type="button"
+                  disabled={savingOrder || selectedIndex === -1 || selectedIndex >= orderedBooks.length - 1}
+                  onClick={() => void shiftSelected(1)}
+                  title="Mover para a direita na estante"
+                  className="border-l border-[var(--border)] px-2.5 py-2 text-xs font-mono text-[var(--text-secondary)] hover:bg-[var(--hover)] hover:text-[var(--accent)] disabled:opacity-35 cursor-pointer"
+                >
+                  →
+                </button>
+              </div>
+            )}
+
             <button
               type="button"
               onClick={() => setFlipped3d((f) => !f)}

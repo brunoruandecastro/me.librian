@@ -16,7 +16,6 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/AuthContext"
 import { useShelf } from "@/contexts/ShelfContext"
-import { useTheme } from "@/contexts/ThemeContext"
 import { buildApiUrl } from "@/config/apis"
 
 const generateAvatarUrl = (name: string, email: string) => {
@@ -30,7 +29,6 @@ export default function AppHeader() {
   const [search, setSearch] = useState('')
   const { user, logout } = useAuth()
   const { open: openShelf, toggle: toggleShelf } = useShelf()
-  const { theme, toggleTheme } = useTheme()
   const router = useRouter()
 
   const handleLogout = () => {
@@ -81,16 +79,7 @@ export default function AppHeader() {
           )}
         </div>
 
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={toggleTheme}
-            title={theme === 'dark' ? 'Mudar para modo Papel Claro' : 'Mudar para modo Tinta Escura'}
-            className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-secondary)] px-3 py-2 text-xs font-mono text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
-          >
-            <span>{theme === 'dark' ? '☀ Papel' : '☾ Tinta'}</span>
-          </button>
-
+        <div className="flex items-center gap-4">
           {user && (
             <div className="hidden md:block">
               <div className="relative w-72">
@@ -174,14 +163,6 @@ export default function AppHeader() {
       {isMobileMenuOpen && (
         <div className="lg:hidden mt-4 pb-6 border-t border-border-subtle rounded-2xl mx-2 bg-surface">
           <div className="pt-6 px-4 space-y-3">
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className="w-full flex items-center justify-between px-4 py-3 text-text-secondary hover:text-accent rounded-2xl border border-[var(--border)] font-mono text-xs"
-            >
-              <span>Tema da estante</span>
-              <span>{theme === 'dark' ? '☀ Papel Claro' : '☾ Tinta Escura'}</span>
-            </button>
             {user ? (
               <>
                 <button

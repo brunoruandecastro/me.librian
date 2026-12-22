@@ -22,6 +22,7 @@ import io.github.brunoruandecastro.librian.config.SecurityUtils;
 import io.github.brunoruandecastro.librian.dto.book.BookCreateRequestDTO;
 import io.github.brunoruandecastro.librian.dto.book.BookCreateResponseDTO;
 import io.github.brunoruandecastro.librian.dto.book.BookImportResultDTO;
+import io.github.brunoruandecastro.librian.dto.book.BookReorderRequestDTO;
 import io.github.brunoruandecastro.librian.dto.common.PageResponseDTO;
 import io.github.brunoruandecastro.librian.enums.BookStatus;
 import io.github.brunoruandecastro.librian.service.BookService;
@@ -58,6 +59,12 @@ public class BookController {
     @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<BookImportResultDTO> importBooksXlsx(@RequestPart("file") MultipartFile file) {
         return ResponseEntity.ok(bookService.importBooksXlsx(file, SecurityUtils.currentUserId()));
+    }
+
+    @PutMapping("/reorder")
+    public ResponseEntity<Void> reorderBooks(@Valid @RequestBody BookReorderRequestDTO request) {
+        bookService.reorderBooks(request.getBookIds(), SecurityUtils.currentUserId());
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/{id}")

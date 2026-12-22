@@ -45,6 +45,7 @@ export interface CreateBookData {
   coverUrl?: string;
   spineColor?: string;
   bindingMaterial?: 'linen' | 'leather' | 'paper' | 'cloth';
+  shelfPosition?: number;
   rating?: number;
   pages?: number;
   notes?: string;
@@ -65,6 +66,7 @@ export interface Book {
   coverUrl?: string;
   spineColor?: string;
   bindingMaterial?: 'linen' | 'leather' | 'paper' | 'cloth';
+  shelfPosition?: number;
   rating?: number;
   pages?: number;
   notes?: string;
@@ -128,6 +130,7 @@ export interface PublicBook {
   coverUrl?: string;
   spineColor?: string;
   bindingMaterial?: 'linen' | 'leather' | 'paper' | 'cloth';
+  shelfPosition?: number;
   rating?: number;
   pages?: number;
   genre?: string;
@@ -440,6 +443,17 @@ class BookService {
     });
     if (!response.ok) {
       throw new Error(await this.parseError(response, 'Erro ao excluir livro'));
+    }
+  }
+
+  async reorderBooks(bookIds: string[]): Promise<void> {
+    const response = await fetch(`${API_BASE_URL}/books/reorder`, {
+      method: 'PUT',
+      headers: await this.getAuthHeaders(),
+      body: JSON.stringify({ bookIds }),
+    });
+    if (!response.ok) {
+      throw new Error(await this.parseError(response, 'Erro ao reordenar livros'));
     }
   }
 

@@ -148,7 +148,17 @@ export default function HomePage() {
             <div className="mt-7">
               <TactileBookshelf
                 books={shelfPreviewBooks}
+                booksPerShelf={6}
                 headerLabel="Na madeira recentemente"
+                onReorder={async (orderedIds) => {
+                  await bookService.reorderBooks(orderedIds)
+                  const byId = new Map(shelfPreviewBooks.map((b) => [b.id, b]))
+                  const reordered: Book[] = orderedIds.flatMap((id, idx) => {
+                    const found = byId.get(id)
+                    return found ? [{ ...found, shelfPosition: idx }] : []
+                  })
+                  setShelfPreviewBooks(reordered)
+                }}
               />
             </div>
           )}

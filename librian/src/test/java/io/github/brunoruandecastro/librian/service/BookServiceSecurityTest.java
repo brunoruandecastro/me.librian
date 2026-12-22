@@ -110,4 +110,36 @@ class BookServiceSecurityTest {
 
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
     }
+
+    @Test
+    void reorderBooksShouldPersistPositionsAndForbidAnotherUsersBook() {
+        UUID ownerId = UUID.randomUUID();
+        UUID otherId = UUID.randomUUID();
+        User owner = new User();
+        owner.setId(ownerId);
+        User other = new User();
+        other.setId(otherId);
+
+        Book b1 = new Book();
+        b1.setId(UUID.randomUUID());
+        b1.setUser(owner);
+        Book b2 = new Book();
+        b2.setId(UUID.randomUUID());
+        b2.setUser(owner);
+
+        when(bookRepository.findAllById(List.of(b2.getId(), b1.getId()))).thenReturn(List.of(b1, b2));
+        bookService.reorderBooks(List.of(b2.getId(), b1.getId()), ownerId);
+        assertEquals(0, b2.getShelfPosition());
+        assertEquals(1, b1.getShelfPosition());
+
+        Book foreignBook = new Book();
+        foreignBook.setId(UUID.randomUUID());
+        foreignBook.setUser(other);
+        when(bookRepository.findAllById(List.of(foreignBook.getId()))).thenReturn(List.of(foreignBook));
+
+        ResponseStatusException ex = assertThrows(
+                ResponseStatusException.class,
+                () -> bookService.reorderBooks(List.of(foreignBook.getId()), ownerId));
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
+    }
 }
