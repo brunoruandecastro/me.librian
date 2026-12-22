@@ -83,6 +83,7 @@ public class PublicShelfService {
                 safePage,
                 safeSize,
                 Sort.by(
+                        Sort.Order.asc("shelfRow").nullsLast(),
                         Sort.Order.asc("shelfPosition").nullsLast(),
                         Sort.Order.desc("updatedAt")));
         Page<Book> result = bookRepository.searchByUser(user.getId(), status, shelfId, query, pageable);

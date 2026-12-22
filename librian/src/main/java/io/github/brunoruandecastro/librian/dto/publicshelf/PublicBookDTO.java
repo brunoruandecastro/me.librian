@@ -23,6 +23,7 @@ public class PublicBookDTO {
     private String coverUrl;
     private String spineColor;
     private String bindingMaterial;
+    private Integer shelfRow;
     private Integer shelfPosition;
     private Integer rating;
     private Integer pages;
@@ -43,6 +44,7 @@ public class PublicBookDTO {
                 book.getCoverUrl(),
                 book.getSpineColor(),
                 book.getBindingMaterial(),
+                book.getShelfRow(),
                 book.getShelfPosition(),
                 book.getRating(),
                 book.getPages(),

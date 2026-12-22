@@ -63,7 +63,7 @@ public class BookController {
 
     @PutMapping("/reorder")
     public ResponseEntity<Void> reorderBooks(@Valid @RequestBody BookReorderRequestDTO request) {
-        bookService.reorderBooks(request.getBookIds(), SecurityUtils.currentUserId());
+        bookService.reorderBooks(request, SecurityUtils.currentUserId());
         return ResponseEntity.noContent().build();
     }
 

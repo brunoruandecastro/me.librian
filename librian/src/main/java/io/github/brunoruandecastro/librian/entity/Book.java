@@ -75,6 +75,9 @@ public class Book {
     @Column(name = "binding_material", length = 24)
     private String bindingMaterial;
 
+    @Column(name = "shelf_row")
+    private Integer shelfRow;
+
     @Column(name = "shelf_position")
     private Integer shelfPosition;
 

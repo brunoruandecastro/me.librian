@@ -45,6 +45,7 @@ export interface CreateBookData {
   coverUrl?: string;
   spineColor?: string;
   bindingMaterial?: 'linen' | 'leather' | 'paper' | 'cloth';
+  shelfRow?: number;
   shelfPosition?: number;
   rating?: number;
   pages?: number;
@@ -66,6 +67,7 @@ export interface Book {
   coverUrl?: string;
   spineColor?: string;
   bindingMaterial?: 'linen' | 'leather' | 'paper' | 'cloth';
+  shelfRow?: number;
   shelfPosition?: number;
   rating?: number;
   pages?: number;
@@ -130,6 +132,7 @@ export interface PublicBook {
   coverUrl?: string;
   spineColor?: string;
   bindingMaterial?: 'linen' | 'leather' | 'paper' | 'cloth';
+  shelfRow?: number;
   shelfPosition?: number;
   rating?: number;
   pages?: number;
@@ -446,11 +449,11 @@ class BookService {
     }
   }
 
-  async reorderBooks(bookIds: string[]): Promise<void> {
+  async reorderBooks(placements: BookPlacement[]): Promise<void> {
     const response = await fetch(`${API_BASE_URL}/books/reorder`, {
       method: 'PUT',
       headers: await this.getAuthHeaders(),
-      body: JSON.stringify({ bookIds }),
+      body: JSON.stringify({ placements }),
     });
     if (!response.ok) {
       throw new Error(await this.parseError(response, 'Erro ao reordenar livros'));
@@ -540,6 +543,12 @@ class BookService {
     }
     return response.json();
   }
+}
+
+export interface BookPlacement {
+  bookId: string;
+  shelfRow: number;
+  shelfPosition: number;
 }
 
 export interface BookImportResult {

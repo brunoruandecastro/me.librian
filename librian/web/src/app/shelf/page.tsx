@@ -300,12 +300,12 @@ function ShelfPageContent() {
             headerLabel={`${pageMeta.totalElements} volume(s) na madeira`}
             emptyMessage="Sua estante ainda está vazia."
             busyBookId={busyId}
-            onReorder={async (orderedIds) => {
-              await bookService.reorderBooks(orderedIds)
+            onReorder={async (placements) => {
+              await bookService.reorderBooks(placements)
               const byId = new Map(books.map((b) => [b.id, b]))
-              const reordered: Book[] = orderedIds.flatMap((id, idx) => {
-                const found = byId.get(id)
-                return found ? [{ ...found, shelfPosition: idx }] : []
+              const reordered: Book[] = placements.flatMap((p) => {
+                const found = byId.get(p.bookId)
+                return found ? [{ ...found, shelfRow: p.shelfRow, shelfPosition: p.shelfPosition }] : []
               })
               setBooks(reordered)
             }}
