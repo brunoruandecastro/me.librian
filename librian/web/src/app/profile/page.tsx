@@ -2,6 +2,7 @@
 
 import Layout from "@/components/Layout"
 import ProtectedRoute from "@/components/ProtectedRoute"
+import ExLibrisSeal from "@/components/ExLibrisSeal"
 import Link from "next/link"
 import { FormEvent, useState, useEffect } from "react"
 import { useAuth } from "@/contexts/AuthContext"
@@ -162,9 +163,7 @@ export default function ProfilePage() {
       <Layout>
         {authLoading || statsLoading || !authUser ? (
           <div className="max-w-6xl mx-auto px-4 py-8">
-            <div className="flex items-center justify-center h-64">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-accent" />
-            </div>
+            <ExLibrisSeal variant="loading" title="Abrindo seu perfil…" />
           </div>
         ) : (
           <div className="max-w-6xl mx-auto px-4">

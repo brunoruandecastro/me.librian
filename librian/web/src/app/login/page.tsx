@@ -1,9 +1,11 @@
 "use client"
 
 import { useAuth } from '@/contexts/AuthContext'
+import ExLibrisSeal from '@/components/ExLibrisSeal'
 import { useRouter } from 'next/navigation'
 import { FormEvent, useEffect, useState } from 'react'
-import { BrandIcon, MagicLinkIcon, LoginIcon } from '@/lib/icons'
+import { MagicLinkIcon, LoginIcon } from '@/lib/icons'
+import { LibrianMark } from '@/components/LibrianBrand'
 import Link from 'next/link'
 
 type Mode = 'magic' | 'password' | 'reset'
@@ -85,7 +87,7 @@ export default function LoginPage() {
   if (loading) {
     return (
       <div className="auth-shell">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[var(--accent)]" />
+        <ExLibrisSeal variant="loading" title="Abrindo o Librian…" />
       </div>
     )
   }
@@ -95,7 +97,7 @@ export default function LoginPage() {
       <div className="auth-panel animate-slide-up">
         <div className="auth-brand">
           <div className="auth-brand-mark">
-            <BrandIcon className="w-8 h-8" strokeWidth={2.25} />
+            <LibrianMark variant="on-brass" className="w-10 h-10" />
           </div>
           <h1 className="auth-brand-title">Librian</h1>
           <p className="auth-brand-subtitle">Sua biblioteca pessoal, com curadoria</p>
