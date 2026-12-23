@@ -1,7 +1,8 @@
 "use client"
 
 import { useEffect, useId, useRef, useState } from "react"
-import { SearchIcon, ImageIcon } from "@/lib/icons"
+import TypographicCover from "@/components/TypographicCover"
+import { SearchIcon } from "@/lib/icons"
 import { bookService, type BookSuggestion } from "@/services/bookService"
 
 type BookSuggestionSearchProps = {
@@ -114,12 +115,17 @@ export default function BookSuggestionSearch({ onSelect }: BookSuggestionSearchP
   }
 
   return (
-    <div ref={rootRef} className="relative mb-8">
-      <label htmlFor={`${listId}-input`} className="block text-sm font-semibold mb-3 text-text-primary">
-        Buscar no catálogo
-      </label>
+    <div ref={rootRef} className="relative mb-8 rounded-2xl border border-border bg-wood-panel p-4 sm:p-5">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <label htmlFor={`${listId}-input`} className="font-serif text-base font-semibold text-text-primary">
+          Consultar catálogo editorial
+        </label>
+        <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-text-muted">
+          Título · Autor · ISBN
+        </span>
+      </div>
       <div className="relative">
-        <SearchIcon className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-text-secondary pointer-events-none" />
+        <SearchIcon className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted pointer-events-none" />
         <input
           id={`${listId}-input`}
           type="search"
@@ -134,26 +140,28 @@ export default function BookSuggestionSearch({ onSelect }: BookSuggestionSearchP
           aria-expanded={open}
           aria-controls={listId}
           aria-autocomplete="list"
-          placeholder="Título, autor ou ISBN…"
-          className="w-full pl-11 pr-12 py-3 bg-surface border border-border-subtle rounded-xl focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent transition-all duration-200"
+          placeholder="Procure por título, autor ou ISBN…"
+          className="field-input !pl-11 !pr-12 min-h-[44px]"
         />
         {loading && (
-          <div className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 border-2 border-accent/30 border-t-accent rounded-full animate-spin" />
+          <div className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 border-2 border-brass/30 border-t-brass rounded-full animate-spin" />
         )}
       </div>
-      <p className="mt-2 text-xs text-text-secondary">
-        Selecione uma sugestão para pré-preencher o formulário. Você pode editar tudo depois.
+      <p className="mt-2.5 text-xs text-text-muted">
+        Escolha uma ficha abaixo para preencher automaticamente; depois você ajusta o que quiser.
       </p>
 
       {error && (
-        <p className="mt-2 text-sm text-red-500">{error}</p>
+        <p className="mt-2.5 rounded-xl border border-danger/30 bg-danger-light px-3.5 py-2 text-xs text-danger">
+          {error}
+        </p>
       )}
 
       {open && suggestions.length > 0 && (
         <ul
           id={listId}
           role="listbox"
-          className="absolute z-30 mt-2 w-full max-h-80 overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xl"
+          className="mt-3 max-h-96 space-y-2 overflow-y-auto rounded-2xl border border-border bg-wood-deep p-2.5 shadow-xl"
         >
           {suggestions.map((suggestion, index) => {
             const active = index === activeIndex
@@ -163,11 +171,13 @@ export default function BookSuggestionSearch({ onSelect }: BookSuggestionSearchP
                   type="button"
                   onMouseEnter={() => setActiveIndex(index)}
                   onClick={() => applySuggestion(suggestion)}
-                  className={`w-full flex items-start gap-3 px-4 py-3 text-left transition-colors ${
-                    active ? "bg-[var(--hover)]" : "hover:bg-[var(--hover)]"
+                  className={`paper-sheet w-full min-h-[44px] flex items-start gap-3.5 rounded-xl p-3 text-left transition-[transform,border-color,box-shadow] duration-250 ease-librian cursor-pointer ${
+                    active
+                      ? "border-brass ring-2 ring-brass/60 -translate-y-0.5"
+                      : "hover:border-brass/70 hover:-translate-y-0.5"
                   }`}
                 >
-                  <div className="w-10 h-14 shrink-0 rounded-md overflow-hidden bg-surface-secondary border border-border-subtle flex items-center justify-center">
+                  <div className="w-11 h-16 shrink-0 rounded-md overflow-hidden border border-paper-border bg-wood-elevated">
                     {suggestion.coverUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
@@ -176,18 +186,27 @@ export default function BookSuggestionSearch({ onSelect }: BookSuggestionSearchP
                         className="w-full h-full object-cover"
                       />
                     ) : (
-                      <ImageIcon className="w-4 h-4 text-text-secondary" />
+                      <TypographicCover
+                        title={suggestion.title || "Sem título"}
+                        author={suggestion.author || "Autor desconhecido"}
+                        year={suggestion.year}
+                        pages={suggestion.pages}
+                        size="xs"
+                      />
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="font-medium text-text-primary truncate">{suggestion.title}</p>
-                    <p className="text-sm text-text-secondary truncate">
-                      {suggestion.author || "Autor desconhecido"}
-                      {suggestion.year ? ` · ${suggestion.year}` : ""}
+                    <p className="font-serif text-base font-semibold leading-snug text-paper-ink truncate">
+                      {suggestion.title}
                     </p>
-                    {suggestion.isbn && (
-                      <p className="text-xs text-text-secondary/80 mt-0.5 truncate">ISBN {suggestion.isbn}</p>
-                    )}
+                    <p className="text-sm text-paper-muted truncate">
+                      {suggestion.author || "Autor não informado"}
+                    </p>
+                    <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-[11px] text-paper-muted">
+                      {suggestion.year && <span>{suggestion.year}</span>}
+                      {suggestion.pages && <span>· {suggestion.pages} pp.</span>}
+                      {suggestion.isbn && <span>· ISBN {suggestion.isbn}</span>}
+                    </div>
                   </div>
                 </button>
               </li>
@@ -197,8 +216,8 @@ export default function BookSuggestionSearch({ onSelect }: BookSuggestionSearchP
       )}
 
       {open && !loading && query.trim().length >= MIN_QUERY_LENGTH && suggestions.length === 0 && !error && (
-        <div className="absolute z-30 mt-2 w-full rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-sm text-text-secondary shadow-xl">
-          Nenhum resultado no catálogo para “{query.trim()}”.
+        <div className="paper-sheet mt-3 rounded-xl px-4 py-3 font-serif italic text-sm text-paper-ink">
+          Nada por aqui para “{query.trim()}”. Quer procurar pelo ISBN?
         </div>
       )}
     </div>

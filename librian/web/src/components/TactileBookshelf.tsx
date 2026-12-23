@@ -2,11 +2,14 @@
 
 import Link from "next/link"
 import { useEffect, useMemo, useState } from "react"
+import ExLibrisSeal from "@/components/ExLibrisSeal"
+import TypographicCover from "@/components/TypographicCover"
 import {
   ApiBookStatus,
   BOOK_STATUS_OPTIONS,
   BindingMaterial,
   spineAppearance,
+  spineTitleFontSizePx,
   statusLabel,
 } from "@/lib/bookStatus"
 import type { BookPlacement } from "@/services/bookService"
@@ -340,8 +343,12 @@ export default function TactileBookshelf({
 
   if (books.length === 0) {
     return (
-      <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface)] px-6 py-12 text-center">
-        <p className="text-sm text-[var(--text-secondary)]">{emptyMessage}</p>
+      <div className="py-4">
+        <ExLibrisSeal
+          variant="empty"
+          title="Nada por aqui."
+          subtitle={emptyMessage}
+        />
       </div>
     )
   }
@@ -349,46 +356,55 @@ export default function TactileBookshelf({
   return (
     <div className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--background-elevated)]">
       {/* Barra superior */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-5 py-3 text-xs text-[var(--text-muted)]">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle px-5 py-3 text-xs text-text-muted">
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="font-mono uppercase tracking-[0.16em] text-[var(--accent-light)]">
+          <span className="font-mono uppercase tracking-[0.16em] text-brass-light">
             {headerLabel || 'Estante'}
           </span>
           {canDrag && (
-            <span className="hidden md:inline text-[11px] text-[var(--text-muted)]">
-              · Arraste lombadas entre prateleiras para distribuir
+            <span className="hidden md:inline text-[11px] text-text-muted">
+              · Arraste lombadas entre prateleiras
             </span>
           )}
           {savingOrder && (
-            <span className="text-[11px] font-mono text-[var(--accent)]">Salvando distribuição…</span>
+            <span className="text-[11px] font-mono text-brass">Guardando posição…</span>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           {canDrag && (
             <button
               type="button"
               onClick={() => setExtraRows((n) => n + 1)}
-              className="mr-1 rounded-md border border-[var(--accent)]/50 bg-[var(--accent-muted)] px-2.5 py-1 font-mono text-[11px] font-semibold text-[var(--accent-light)] transition hover:bg-[var(--accent)]/25 cursor-pointer"
+              className="inline-flex min-h-[44px] items-center rounded-xl border border-border bg-wood-surface px-3.5 font-mono text-xs font-medium text-text-secondary transition hover:border-brass/60 hover:text-brass-light cursor-pointer"
             >
               + Prateleira
             </button>
           )}
-          <span className="mr-1 hidden sm:inline">Ordenar:</span>
-          {SORT_LABELS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setSortMode(item.id)}
-              className={`rounded-md px-2 py-1 font-mono text-[11px] transition cursor-pointer ${
-                sortMode === item.id
-                  ? 'bg-[var(--accent)] font-semibold text-[#1a1208]'
-                  : 'border border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--accent)]/50'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+          <div
+            role="group"
+            aria-label="Ordenar estante"
+            className="inline-flex flex-wrap items-center rounded-xl border border-border bg-wood-input p-1"
+          >
+            {SORT_LABELS.map((item) => {
+              const active = sortMode === item.id
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setSortMode(item.id)}
+                  className={`min-h-[36px] min-w-[44px] rounded-lg px-3 font-mono text-xs transition cursor-pointer ${
+                    active
+                      ? 'bg-brass font-semibold text-brass-ink'
+                      : 'text-text-secondary hover:text-text-primary'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              )
+            })}
+          </div>
           {onReorder && sortMode !== 'default' && (
             <button
               type="button"
@@ -397,7 +413,7 @@ export default function TactileBookshelf({
                 await persistRows(shelves)
                 setSortMode('default')
               }}
-              className="ml-1 rounded-md border border-[var(--accent)]/60 bg-[var(--accent-muted)] px-2.5 py-1 font-mono text-[11px] font-semibold text-[var(--accent-light)] transition hover:bg-[var(--accent)]/25 cursor-pointer"
+              className="inline-flex min-h-[44px] items-center rounded-xl border border-brass/50 bg-brass-muted px-3.5 font-mono text-xs font-semibold text-brass-light transition hover:bg-brass/25 cursor-pointer"
             >
               Fixar ordem
             </button>
@@ -526,7 +542,8 @@ export default function TactileBookshelf({
                             {isReading && (
                               <span
                                 aria-label="Lendo agora"
-                                className="pointer-events-none absolute -top-3 right-2 h-5 w-2 bg-[var(--accent)]"
+                                title="Lendo agora"
+                                className="pointer-events-none absolute -top-3 right-2 h-6 w-2.5 bg-brass shadow-sm"
                                 style={{
                                   clipPath: 'polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%)',
                                 }}
@@ -534,25 +551,25 @@ export default function TactileBookshelf({
                             )}
 
                             <span
-                              className="w-3/4 h-[1.5px] opacity-65 shrink-0"
+                              className="w-3/4 h-[1.5px] opacity-80 shrink-0"
                               style={{ backgroundColor: look.foil }}
                             />
 
                             <span
-                              className="book-spine-text text-[11px] font-semibold tracking-wide truncate max-h-[120px] px-0.5"
-                              style={{ fontFamily: 'var(--font-serif)' }}
+                              className="book-spine-text font-serif font-semibold tracking-wide truncate max-h-[126px] px-0.5"
+                              style={{ fontSize: `${spineTitleFontSizePx(book.title)}px` }}
                             >
                               {book.title}
                             </span>
 
                             <span className="flex flex-col items-center gap-1 shrink-0 w-full">
                               {book.year && (
-                                <span className="text-[9px] font-mono opacity-75 leading-none">
+                                <span className="text-[9px] font-mono opacity-80 leading-none">
                                   {book.year}
                                 </span>
                               )}
                               <span
-                                className="w-3/4 h-[1.5px] opacity-65"
+                                className="w-3/4 h-[1.5px] opacity-80"
                                 style={{ backgroundColor: look.foil }}
                               />
                             </span>
@@ -561,6 +578,21 @@ export default function TactileBookshelf({
                       })}
 
                       {rowBooks.length >= 3 && <BrassBookend idSuffix={`s${shelfIndex}`} />}
+
+                      {showDetailLinks && (
+                        <Link
+                          href="/books/new"
+                          aria-label="Adicionar livro à estante"
+                          title="Adicionar livro"
+                          className="ml-1 shrink-0 flex h-[178px] w-[52px] flex-col items-center justify-between rounded-sm border border-dashed border-border-strong/70 bg-wood-input/40 py-3 px-1 text-text-muted transition-[border-color,color,transform,background-color] duration-300 ease-librian hover:-translate-y-2 hover:border-brass hover:bg-wood-surface hover:text-brass-light"
+                        >
+                          <span className="font-mono text-base leading-none">+</span>
+                          <span className="book-spine-text font-mono text-[10px] uppercase tracking-[0.16em]">
+                            Adicionar livro
+                          </span>
+                          <span className="h-[1.5px] w-4 bg-current opacity-50" />
+                        </Link>
+                      )}
                     </>
                   )}
                 </div>
@@ -586,7 +618,7 @@ export default function TactileBookshelf({
                 className="book-3d-card h-full w-full"
                 style={{ transform: flipped3d ? 'rotateY(180deg)' : 'rotateY(0deg)' }}
               >
-                <div className="book-3d-face book-3d-front overflow-hidden rounded border border-[var(--border)] bg-[var(--surface-secondary)] shadow-md">
+                <div className="book-3d-face book-3d-front overflow-hidden rounded border border-border bg-wood-elevated shadow-md">
                   {selectedBook.coverUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
@@ -595,22 +627,15 @@ export default function TactileBookshelf({
                       className="h-full w-full object-cover"
                     />
                   ) : (
-                    <div
-                      className={`binding-${selectedLook.material} flex h-full w-full flex-col justify-between p-2`}
-                      style={{
-                        backgroundColor: selectedLook.bg,
-                        color: selectedLook.fg,
-                      }}
-                    >
-                      <span className="h-[1.5px] w-full opacity-60" style={{ backgroundColor: selectedLook.foil }} />
-                      <span
-                        className="line-clamp-3 text-[10px] font-semibold leading-tight"
-                        style={{ fontFamily: 'var(--font-serif)' }}
-                      >
-                        {selectedBook.title}
-                      </span>
-                      <span className="text-[8px] font-mono opacity-75 truncate">{selectedBook.author}</span>
-                    </div>
+                    <TypographicCover
+                      title={selectedBook.title}
+                      author={selectedBook.author}
+                      year={selectedBook.year}
+                      pages={selectedBook.pages}
+                      spineColor={selectedBook.spineColor}
+                      bindingMaterial={selectedBook.bindingMaterial}
+                      size="sm"
+                    />
                   )}
                 </div>
 
@@ -660,13 +685,14 @@ export default function TactileBookshelf({
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             {onReorder && selectedCoords && (
-              <div className="inline-flex items-center rounded-xl border border-[var(--border)] overflow-hidden">
+              <div className="inline-flex items-center rounded-xl border border-border overflow-hidden">
                 <button
                   type="button"
                   disabled={savingOrder || selectedCoords.colIdx <= 0}
                   onClick={() => void shiftHorizontally(-1)}
                   title="Mover para a esquerda"
-                  className="px-2.5 py-2 text-xs font-mono text-[var(--text-secondary)] hover:bg-[var(--hover)] hover:text-[var(--accent)] disabled:opacity-35 cursor-pointer"
+                  aria-label="Mover para a esquerda"
+                  className="min-h-[44px] min-w-[44px] px-2.5 text-xs font-mono text-text-secondary hover:bg-hover hover:text-brass disabled:opacity-35 cursor-pointer"
                 >
                   ←
                 </button>
@@ -675,7 +701,8 @@ export default function TactileBookshelf({
                   disabled={savingOrder || selectedCoords.colIdx >= (shelves[selectedCoords.rowIdx]?.length ?? 1) - 1}
                   onClick={() => void shiftHorizontally(1)}
                   title="Mover para a direita"
-                  className="border-l border-[var(--border)] px-2.5 py-2 text-xs font-mono text-[var(--text-secondary)] hover:bg-[var(--hover)] hover:text-[var(--accent)] disabled:opacity-35 cursor-pointer"
+                  aria-label="Mover para a direita"
+                  className="min-h-[44px] min-w-[44px] border-l border-border px-2.5 text-xs font-mono text-text-secondary hover:bg-hover hover:text-brass disabled:opacity-35 cursor-pointer"
                 >
                   →
                 </button>
@@ -684,7 +711,8 @@ export default function TactileBookshelf({
                   disabled={savingOrder || selectedCoords.rowIdx <= 0}
                   onClick={() => void shiftVertically(-1)}
                   title="Subir para a prateleira acima"
-                  className="border-l border-[var(--border)] px-2.5 py-2 text-xs font-mono text-[var(--text-secondary)] hover:bg-[var(--hover)] hover:text-[var(--accent)] disabled:opacity-35 cursor-pointer"
+                  aria-label="Subir para a prateleira acima"
+                  className="min-h-[44px] min-w-[44px] border-l border-border px-2.5 text-xs font-mono text-text-secondary hover:bg-hover hover:text-brass disabled:opacity-35 cursor-pointer"
                 >
                   ↑
                 </button>
@@ -693,7 +721,8 @@ export default function TactileBookshelf({
                   disabled={savingOrder}
                   onClick={() => void shiftVertically(1)}
                   title="Descer para a prateleira abaixo"
-                  className="border-l border-[var(--border)] px-2.5 py-2 text-xs font-mono text-[var(--text-secondary)] hover:bg-[var(--hover)] hover:text-[var(--accent)] disabled:opacity-35 cursor-pointer"
+                  aria-label="Descer para a prateleira abaixo"
+                  className="min-h-[44px] min-w-[44px] border-l border-border px-2.5 text-xs font-mono text-text-secondary hover:bg-hover hover:text-brass disabled:opacity-35 cursor-pointer"
                 >
                   ↓
                 </button>
@@ -703,7 +732,7 @@ export default function TactileBookshelf({
             <button
               type="button"
               onClick={() => setFlipped3d((f) => !f)}
-              className="rounded-xl border border-[var(--border)] px-3 py-2 text-xs font-mono text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
+              className="min-h-[44px] rounded-xl border border-border px-3.5 text-xs font-mono text-text-secondary transition hover:border-brass hover:text-brass-light cursor-pointer"
             >
               {flipped3d ? 'Ver capa' : 'Virar 3D'}
             </button>
@@ -713,7 +742,7 @@ export default function TactileBookshelf({
                 value={selectedBook.status}
                 disabled={busyBookId === selectedBook.id}
                 onChange={(e) => onStatusChange(selectedBook, e.target.value as ApiBookStatus)}
-                className="field-input !w-auto min-w-[9.5rem] !py-2 !px-3 text-xs"
+                className="field-input !w-auto min-h-[44px] min-w-[9.5rem] !py-2 !px-3 text-xs"
               >
                 {BOOK_STATUS_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -725,7 +754,7 @@ export default function TactileBookshelf({
             {showDetailLinks && (
               <Link
                 href={`/books/${selectedBook.id}`}
-                className="inline-flex items-center justify-center rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-[#1a1208] transition hover:bg-[var(--accent-light)]"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-brass px-4 text-xs font-semibold text-brass-ink transition hover:bg-brass-light"
               >
                 Abrir volume →
               </Link>

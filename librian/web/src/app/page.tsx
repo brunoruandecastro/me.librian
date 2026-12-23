@@ -2,49 +2,19 @@
 
 import Layout from "@/components/Layout"
 import ProtectedRoute from "@/components/ProtectedRoute"
-import LibraryStats from "@/components/LibraryStats"
-import ShelfSection from "@/components/ShelfSection"
-import HighlightsCarousel from "@/components/HighlightsCarousel"
 import TactileBookshelf from "@/components/TactileBookshelf"
 import NightstandStack from "@/components/NightstandStack"
 import CountUp from "@/components/CountUp"
+import ExLibrisSeal from "@/components/ExLibrisSeal"
 import Link from "next/link"
 import { useCallback, useEffect, useState } from "react"
-import { AddBookIcon, BrandIcon, ShelfIcon } from "@/lib/icons"
-import { useShelf } from "@/contexts/ShelfContext"
-import { Book, bookService, mapApiStatusToUi, UiBookStatus, UserStats } from "@/services/bookService"
-
-type UiBook = {
-  id: string
-  title: string
-  author: string
-  coverUrl?: string
-  status: UiBookStatus
-  year?: number
-  publisher?: string
-  isbn?: string
-}
-
-function toUiBook(book: Book): UiBook {
-  return {
-    id: book.id,
-    title: book.title,
-    author: book.author,
-    coverUrl: book.coverUrl,
-    status: mapApiStatusToUi(book.status),
-    year: book.year,
-    publisher: book.publisher,
-    isbn: book.isbn,
-  }
-}
+import { AddBookIcon, ShelfIcon } from "@/lib/icons"
+import { Book, bookService, UserStats } from "@/services/bookService"
 
 export default function HomePage() {
-  const { open: openShelf } = useShelf()
   const [stats, setStats] = useState<UserStats | null>(null)
   const [shelfPreviewBooks, setShelfPreviewBooks] = useState<Book[]>([])
   const [readingApiBooks, setReadingApiBooks] = useState<Book[]>([])
-  const [readHighlights, setReadHighlights] = useState<UiBook[]>([])
-  const [recentBooks, setRecentBooks] = useState<UiBook[]>([])
   const [loadingBooks, setLoadingBooks] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -52,19 +22,16 @@ export default function HomePage() {
     try {
       setLoadingBooks(true)
       setError(null)
-      const [userStats, recentPage, readingPage, readPage] = await Promise.all([
+      const [userStats, recentPage, readingPage] = await Promise.all([
         bookService.getUserStats(),
         bookService.getBooks({ page: 0, size: 12 }),
-        bookService.getBooks({ page: 0, size: 12, status: 'READING' }),
-        bookService.getBooks({ page: 0, size: 3, status: 'READ' }),
+        bookService.getBooks({ page: 0, size: 6, status: "READING" }),
       ])
       setStats(userStats)
       setShelfPreviewBooks(recentPage.content)
-      setRecentBooks(recentPage.content.slice(0, 4).map(toUiBook))
       setReadingApiBooks(readingPage.content)
-      setReadHighlights(readPage.content.map(toUiBook))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erro ao carregar livros')
+      setError(err instanceof Error ? err.message : "Erro ao carregar estante")
     } finally {
       setLoadingBooks(false)
     }
@@ -74,143 +41,121 @@ export default function HomePage() {
     loadHome()
   }, [loadHome])
 
-  const totalBooks = stats?.totalBooks ?? recentBooks.length
+  const totalBooks = stats?.totalBooks ?? shelfPreviewBooks.length
   const readingCount = stats?.readingBooks ?? readingApiBooks.length
-  const readCount = stats?.readBooks ?? readHighlights.length
+  const readCount = stats?.readBooks ?? 0
 
   return (
     <ProtectedRoute>
       <Layout>
-        <section className="mb-10 border-b border-[var(--border)] pb-10 pt-4">
+        <section className="mb-10 pt-2">
           <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
             <div>
-              <p className="mb-2 text-xs font-mono uppercase tracking-[0.22em] text-[var(--accent)]">
+              <p className="mb-1.5 text-xs font-mono uppercase tracking-[0.22em] text-brass">
                 Acervo físico · Librian
               </p>
-              <h1
-                className="text-4xl font-semibold leading-tight text-[var(--text-primary)] md:text-5xl"
-                style={{ fontFamily: 'var(--font-serif)' }}
-              >
+              <h1 className="font-serif text-4xl font-semibold leading-tight text-text-primary md:text-5xl">
                 Sua estante
               </h1>
-              <p className="mt-2 max-w-xl text-sm text-[var(--text-secondary)]">
-                Puxe qualquer lombada da madeira para inspecionar o volume, ou abra a estante completa para organizar coleções.
+              <p className="mt-2 max-w-xl text-sm text-text-secondary">
+                Puxe qualquer lombada da madeira para inspecionar o volume ou arraste para reorganizar suas prateleiras.
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={openShelf}
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)]/50 hover:bg-[var(--hover)]"
-              >
-                <ShelfIcon className="h-4 w-4 text-[var(--accent)]" />
-                Gaveta rápida
-              </button>
-              <Link
-                href="/shelf"
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--border)] px-4 py-2.5 text-sm font-semibold text-[var(--text-secondary)] transition hover:border-[var(--accent)]/50 hover:text-[var(--accent-light)]"
-              >
-                Estante completa
-              </Link>
+            <div className="flex flex-wrap items-center gap-6">
+              <div className="flex items-center gap-6 border-r border-border-subtle pr-6">
+                <div>
+                  <div className="text-2xl font-semibold font-serif leading-none text-text-primary">
+                    <CountUp value={loadingBooks ? 0 : totalBooks} />
+                  </div>
+                  <div className="mt-1 text-[11px] font-mono uppercase tracking-[0.14em] text-text-muted">
+                    Volumes
+                  </div>
+                </div>
+                <div>
+                  <div className="text-2xl font-semibold font-serif leading-none text-brass">
+                    <CountUp value={loadingBooks ? 0 : readingCount} />
+                  </div>
+                  <div className="mt-1 text-[11px] font-mono uppercase tracking-[0.14em] text-text-muted">
+                    Lendo
+                  </div>
+                </div>
+                <div>
+                  <div className="text-2xl font-semibold font-serif leading-none text-text-primary">
+                    <CountUp value={loadingBooks ? 0 : readCount} />
+                  </div>
+                  <div className="mt-1 text-[11px] font-mono uppercase tracking-[0.14em] text-text-muted">
+                    Lidos
+                  </div>
+                </div>
+              </div>
+
               <Link
                 href="/books/new"
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-[#1a1208] transition hover:bg-[var(--accent-light)]"
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-brass px-5 py-2.5 text-sm font-semibold text-brass-ink transition hover:bg-brass-light"
               >
                 <AddBookIcon className="h-4 w-4" />
-                Adicionar volume
+                Catalogar volume
               </Link>
             </div>
           </div>
-
-          <div className="mt-6 flex flex-wrap gap-8 border-t border-[var(--border-subtle)] pt-5">
-            <div>
-              <div className="text-2xl font-bold font-mono text-[var(--text-primary)]">
-                <CountUp value={loadingBooks ? 0 : totalBooks} />
-              </div>
-              <div className="text-xs uppercase tracking-[0.14em] text-[var(--text-muted)]">Volumes</div>
-            </div>
-            <div>
-              <div className="text-2xl font-bold font-mono text-[var(--accent)]">
-                <CountUp value={loadingBooks ? 0 : readingCount} />
-              </div>
-              <div className="text-xs uppercase tracking-[0.14em] text-[var(--text-muted)]">Lendo</div>
-            </div>
-            <div>
-              <div className="text-2xl font-bold font-mono text-[var(--text-primary)]">
-                <CountUp value={loadingBooks ? 0 : readCount} />
-              </div>
-              <div className="text-xs uppercase tracking-[0.14em] text-[var(--text-muted)]">Lidos</div>
-            </div>
-          </div>
-
-          {!loadingBooks && shelfPreviewBooks.length > 0 && (
-            <div className="mt-7">
-              <TactileBookshelf
-                books={shelfPreviewBooks}
-                booksPerShelf={6}
-                headerLabel="Na madeira recentemente"
-                onReorder={async (placements) => {
-                  await bookService.reorderBooks(placements)
-                  const byId = new Map(shelfPreviewBooks.map((b) => [b.id, b]))
-                  const reordered: Book[] = placements.flatMap((p) => {
-                    const found = byId.get(p.bookId)
-                    return found ? [{ ...found, shelfRow: p.shelfRow, shelfPosition: p.shelfPosition }] : []
-                  })
-                  setShelfPreviewBooks(reordered)
-                }}
-              />
-            </div>
-          )}
         </section>
 
-        <LibraryStats stats={stats} loading={loadingBooks} />
-
         {error && (
-          <div className="mb-8 rounded-2xl border border-[var(--danger)]/30 bg-[var(--danger-light)] p-4 text-[var(--danger)]">
+          <div className="mb-8 rounded-2xl border border-danger/30 bg-danger-light p-4 text-sm text-danger">
             {error}
           </div>
         )}
 
         {loadingBooks ? (
-          <div className="flex justify-center py-16">
-            <div className="h-10 w-10 animate-spin rounded-full border-b-2 border-accent" />
-          </div>
+          <ExLibrisSeal variant="loading" title="Arrumando as prateleiras…" />
         ) : totalBooks === 0 ? (
-          <div className="rounded-3xl border border-dashed border-[var(--border)] px-6 py-16 text-center">
-            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--accent-muted)]">
-              <BrandIcon className="h-8 w-8 text-accent" />
-            </div>
-            <h2 className="mb-2 text-2xl font-semibold text-[var(--text-primary)]" style={{ fontFamily: 'var(--font-serif)' }}>
-              Comece sua estante
-            </h2>
-            <p className="mx-auto mb-6 max-w-md text-[var(--text-secondary)]">
-              Adicione o primeiro livro ou importe uma planilha na estante completa.
-            </p>
-            <Link
-              href="/books/new"
-              className="inline-flex items-center gap-2 rounded-2xl bg-[var(--accent)] px-6 py-3 font-semibold text-[#1a1208]"
-            >
-              <AddBookIcon className="h-5 w-5" />
-              Adicionar livro
-            </Link>
-          </div>
+          <ExLibrisSeal
+            variant="empty"
+            title="A estante ainda espera o primeiro volume"
+            subtitle="Nada por aqui ainda. Quer procurar pelo ISBN ou trazer sua planilha?"
+            action={
+              <Link
+                href="/books/new"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-brass px-6 py-2.5 text-sm font-semibold text-brass-ink transition hover:bg-brass-light"
+              >
+                <AddBookIcon className="h-4 w-4" />
+                Catalogar primeiro volume
+              </Link>
+            }
+          />
         ) : (
-          <>
-            {readingApiBooks.length > 0 && <NightstandStack books={readingApiBooks} />}
-            {readHighlights.length > 0 && <HighlightsCarousel books={readHighlights} />}
-            <ShelfSection title="Na madeira recentemente" books={recentBooks} type="all" view="grid" />
+          <div className="space-y-12">
+            <TactileBookshelf
+              books={shelfPreviewBooks}
+              booksPerShelf={6}
+              headerLabel="Na madeira"
+              onReorder={async (placements) => {
+                await bookService.reorderBooks(placements)
+                const byId = new Map(shelfPreviewBooks.map((b) => [b.id, b]))
+                const reordered: Book[] = placements.flatMap((p) => {
+                  const found = byId.get(p.bookId)
+                  return found ? [{ ...found, shelfRow: p.shelfRow, shelfPosition: p.shelfPosition }] : []
+                })
+                setShelfPreviewBooks(reordered)
+              }}
+            />
 
-            <div className="mt-4 mb-8 flex justify-center">
+            {readingApiBooks.length > 0 && <NightstandStack books={readingApiBooks} />}
+
+            <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border-subtle pt-6 pb-4">
+              <p className="font-mono text-xs text-text-muted">
+                Estatísticas completas ficam disponíveis no seu perfil.
+              </p>
               <Link
                 href="/shelf"
-                className="inline-flex items-center gap-2 rounded-2xl border border-[var(--border)] px-5 py-3 text-sm font-semibold text-[var(--text-secondary)] transition hover:border-[var(--accent)]/40 hover:text-[var(--accent-light)]"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-border bg-wood-surface px-4 py-2 text-sm font-medium text-text-secondary transition hover:border-brass/50 hover:text-brass-light"
               >
                 <ShelfIcon className="h-4 w-4" />
-                Ver e gerenciar todos os livros
+                Abrir inventário completo →
               </Link>
             </div>
-          </>
+          </div>
         )}
       </Layout>
     </ProtectedRoute>

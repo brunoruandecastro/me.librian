@@ -12,7 +12,7 @@ export default function AppFooter() {
               <LibrianBrand href="/" showSubtitle />
             </div>
             <p className="text-text-secondary text-sm leading-relaxed mb-6 max-w-md">
-              Organize seu acervo físico, acompanhe leituras e compartilhe seus gostos literários.
+              Catálogo pessoal para quem guarda livros na madeira, anota nas margens e compartilha o acervo com calma.
             </p>
             <div className="flex items-center gap-4">
               <a
@@ -72,9 +72,9 @@ export default function AppFooter() {
         </div>
 
         <div className="mt-8 pt-8 flex flex-col md:flex-row justify-between items-center gap-4">
-          <div className="flex items-center gap-2 text-sm text-text-secondary">
-            <AwkwardSmileIcon className="w-4 h-4 text-accent" />
-            <span>A vida é difícil, mas é ainda mais difícil quando você não lê</span>
+          <div className="flex items-center gap-2 font-serif italic text-sm text-text-secondary">
+            <AwkwardSmileIcon className="w-4 h-4 text-brass" />
+            <span>Toda estante guarda o rastro de quem a leu.</span>
           </div>
           <div className="flex items-center gap-6 text-sm text-text-secondary">
             <span>© 2026 Librian</span>

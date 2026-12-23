@@ -22,6 +22,7 @@ import io.github.brunoruandecastro.librian.enums.BookStatus;
 import io.github.brunoruandecastro.librian.repository.BookRepository;
 import io.github.brunoruandecastro.librian.repository.ShelfRepository;
 import io.github.brunoruandecastro.librian.repository.UserRepository;
+import io.github.brunoruandecastro.librian.repository.spec.BookSpecifications;
 
 @Service
 public class PublicShelfService {
@@ -86,7 +87,9 @@ public class PublicShelfService {
                         Sort.Order.asc("shelfRow").nullsLast(),
                         Sort.Order.asc("shelfPosition").nullsLast(),
                         Sort.Order.desc("updatedAt")));
-        Page<Book> result = bookRepository.searchByUser(user.getId(), status, shelfId, query, pageable);
+        Page<Book> result = bookRepository.findAll(
+                BookSpecifications.searchFilter(user.getId(), status, shelfId, query),
+                pageable);
         return PageResponseDTO.from(result.map(PublicBookDTO::from));
     }
 

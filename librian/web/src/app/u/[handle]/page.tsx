@@ -5,10 +5,12 @@ import { useParams } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
 import Pagination from '@/components/Pagination'
 import LibrianBrand from '@/components/LibrianBrand'
+import ExLibrisSeal from '@/components/ExLibrisSeal'
 import TactileBookshelf from '@/components/TactileBookshelf'
+import TypographicCover from '@/components/TypographicCover'
 import { buildApiUrl } from '@/config/apis'
-import { BOOK_STATUS_OPTIONS, spineAppearance, spineColor, statusLabel } from '@/lib/bookStatus'
-import { BrandIcon, ProfileIcon, ShelfIcon } from '@/lib/icons'
+import { BOOK_STATUS_OPTIONS, spineAppearance, statusLabel } from '@/lib/bookStatus'
+import { ProfileIcon, ShelfIcon } from '@/lib/icons'
 import {
   ApiBookStatus,
   bookService,
@@ -92,30 +94,28 @@ export default function PublicShelfPage() {
 
   if (loadingProfile) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="h-10 w-10 animate-spin rounded-full border-b-2 border-[var(--accent)]" />
+      <div className="min-h-screen flex items-center justify-center bg-background px-4">
+        <ExLibrisSeal variant="loading" title="Abrindo a estante pública…" />
       </div>
     )
   }
 
   if (notFound || !profile) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-background px-4 text-center">
-        <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--accent-muted)]">
-          <BrandIcon className="h-8 w-8 text-[var(--accent)]" />
-        </div>
-        <h1 className="text-3xl font-serif font-semibold text-text-primary mb-2">
-          Estante não encontrada
-        </h1>
-        <p className="text-text-secondary max-w-md mb-6">
-          Esta estante pode ser privada ou o endereço @{handle} não existe no Librian.
-        </p>
-        <Link
-          href="/login"
-          className="rounded-2xl bg-[var(--accent)] px-6 py-3 font-semibold text-[#1a1208]"
-        >
-          Ir para o Librian
-        </Link>
+      <div className="min-h-screen flex flex-col items-center justify-center bg-background px-4">
+        <ExLibrisSeal
+          variant="empty"
+          title="Estante fechada ou inexistente"
+          subtitle={`Esta coleção pode ser privada ou o endereço @${handle} ainda não consta no catálogo do Librian.`}
+          action={
+            <Link
+              href="/login"
+              className="inline-flex min-h-[44px] items-center rounded-xl bg-brass px-6 py-2.5 text-sm font-semibold text-brass-ink transition hover:bg-brass-light"
+            >
+              Entrar no Librian
+            </Link>
+          }
+        />
       </div>
     )
   }
@@ -369,12 +369,14 @@ export default function PublicShelfPage() {
         </section>
 
         {loadingBooks ? (
-          <div className="flex justify-center py-16">
-            <div className="h-10 w-10 animate-spin rounded-full border-b-2 border-[var(--accent)]" />
-          </div>
+          <ExLibrisSeal variant="loading" title="Carregando volumes da estante…" />
         ) : books.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[var(--border)] px-6 py-16 text-center text-text-secondary">
-            Nenhum livro encontrado com os filtros selecionados.
+          <div className="py-6">
+            <ExLibrisSeal
+              variant="empty"
+              title="Nada por aqui."
+              subtitle="Nenhum volume corresponde a esta seleção na estante."
+            />
           </div>
         ) : (
           <>
@@ -390,9 +392,9 @@ export default function PublicShelfPage() {
               {books.map((book) => (
                 <article
                   key={book.id}
-                  className="flex flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]"
+                  className="flex flex-col overflow-hidden rounded-2xl border border-border bg-wood-surface"
                 >
-                  <div className="aspect-[2/3] w-full overflow-hidden bg-[var(--surface-secondary)]">
+                  <div className="aspect-[2/3] w-full overflow-hidden bg-wood-elevated">
                     {book.coverUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
@@ -401,22 +403,23 @@ export default function PublicShelfPage() {
                         className="h-full w-full object-cover"
                       />
                     ) : (
-                      <div
-                        className="flex h-full w-full items-end p-2.5"
-                        style={{ background: `linear-gradient(180deg, ${spineColor(book.title)} 0%, #8b6f4e 100%)` }}
-                      >
-                        <span className="line-clamp-4 text-xs font-semibold text-[#1a1208]">
-                          {book.title}
-                        </span>
-                      </div>
+                      <TypographicCover
+                        title={book.title}
+                        author={book.author}
+                        year={book.year}
+                        pages={book.pages}
+                        spineColor={book.spineColor}
+                        bindingMaterial={book.bindingMaterial}
+                        size="sm"
+                      />
                     )}
                   </div>
                   <div className="flex flex-1 flex-col p-3">
-                    <h2 className="line-clamp-2 text-sm font-semibold text-text-primary">{book.title}</h2>
+                    <h2 className="line-clamp-2 font-serif text-sm font-semibold text-text-primary">{book.title}</h2>
                     <p className="mt-0.5 truncate text-xs text-text-secondary">{book.author}</p>
-                    <div className="mt-auto pt-2 flex items-center justify-between text-[11px] text-text-muted">
+                    <div className="mt-auto pt-2 flex items-center justify-between font-mono text-[11px] text-text-muted">
                       <span>{statusLabel(book.status)}</span>
-                      {book.rating != null && <span className="text-[var(--accent)]">★ {book.rating}</span>}
+                      {book.rating != null && <span className="text-brass">★ {book.rating}</span>}
                     </div>
                   </div>
                 </article>
@@ -435,6 +438,13 @@ export default function PublicShelfPage() {
             />
           </>
         )}
+
+        <ExLibrisSeal
+          variant="footer"
+          owner={`${profile.name} · @${profile.handle}`}
+          subtitle="Acervo catalogado no Librian"
+          className="mt-14"
+        />
       </main>
     </div>
   )

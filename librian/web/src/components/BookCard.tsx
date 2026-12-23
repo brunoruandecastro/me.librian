@@ -1,4 +1,5 @@
 import { RatingIcon, ReadIcon, ReadingIcon, UnreadIcon, WishlistIcon, DateIcon, BrandIcon } from "@/lib/icons"
+import TypographicCover from "@/components/TypographicCover"
 import Link from "next/link"
 
 type Book = {
@@ -18,35 +19,23 @@ const statusConfig = {
   read: {
     label: 'Lido',
     icon: ReadIcon,
-    color: 'text-emerald-600',
-    bgColor: 'bg-emerald-50',
-    borderColor: 'border-emerald-200',
-    gradient: 'from-emerald-500 to-emerald-600'
+    badgeClass: 'bg-wood-elevated text-text-primary border-border',
   },
   reading: {
     label: 'Lendo',
     icon: ReadingIcon,
-    color: 'text-blue-600',
-    bgColor: 'bg-blue-50',
-    borderColor: 'border-blue-200',
-    gradient: 'from-blue-500 to-blue-600'
+    badgeClass: 'bg-brass text-brass-ink border-brass',
   },
   unread: {
-    label: 'Não lido',
+    label: 'Na estante',
     icon: UnreadIcon,
-    color: 'text-slate-600',
-    bgColor: 'bg-slate-50',
-    borderColor: 'border-slate-200',
-    gradient: 'from-slate-500 to-slate-600'
+    badgeClass: 'bg-wood-input text-text-secondary border-border',
   },
   wishlist: {
-    label: 'Lista de desejos',
+    label: 'Desejos',
     icon: WishlistIcon,
-    color: 'text-rose-600',
-    bgColor: 'bg-rose-50',
-    borderColor: 'border-rose-200',
-    gradient: 'from-rose-500 to-rose-600'
-  }
+    badgeClass: 'bg-wood-elevated text-text-secondary border-border',
+  },
 }
 
 export default function BookCard({ book }: { book: Book }) {
@@ -54,28 +43,34 @@ export default function BookCard({ book }: { book: Book }) {
   const StatusIcon = status.icon
 
   return (
-    <Link href={`/books/${book.id}`}>
-      <div className="group bg-card border-ultra-subtle rounded-2xl p-5 hover:shadow-xl hover:border-accent/20 transition-all duration-300 cursor-pointer hover:bg-hover hover:-translate-y-1">
+    <Link href={`/books/${book.id}`} className="block rounded-2xl">
+      <div className="group relative bg-wood-surface border border-border-subtle rounded-2xl p-5 hover:border-brass/40 hover:bg-hover hover:-translate-y-0.5 transition-[transform,border-color,background-color] duration-300 ease-librian cursor-pointer">
         <div className="flex gap-4">
           {/* Cover */}
           <div className="relative flex-shrink-0">
-            {book.coverUrl ? (
-              <div className="relative overflow-hidden rounded-xl shadow-lg group-hover:shadow-2xl transition-all duration-300">
+            <div className="w-20 h-28 overflow-hidden rounded-xl border border-border bg-wood-elevated shadow-md">
+              {book.coverUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={book.coverUrl}
                   alt={book.title}
-                  className="w-20 h-28 object-cover group-hover:scale-105 transition-transform duration-300"
+                  className="w-full h-full object-cover"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-              </div>
-            ) : (
-              <div className="w-20 h-28 bg-gradient-to-br from-surface-secondary to-surface rounded-xl shadow-lg flex items-center justify-center group-hover:shadow-2xl transition-all duration-300">
-                <UnreadIcon className="w-8 h-8 text-text-muted" />
-              </div>
-            )}
+              ) : (
+                <TypographicCover
+                  title={book.title}
+                  author={book.author}
+                  year={book.year}
+                  pages={book.pages}
+                  size="sm"
+                />
+              )}
+            </div>
 
             {/* Status Badge */}
-            <div className={`absolute -top-2 -right-2 px-2.5 py-1 rounded-full text-xs font-semibold ${status.bgColor} ${status.color} flex items-center gap-1 border ${status.borderColor} shadow-sm group-hover:shadow-md transition-all duration-300`}>
+            <div
+              className={`absolute -top-2 -right-2 px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold flex items-center gap-1 border shadow-sm ${status.badgeClass}`}
+            >
               <StatusIcon className="w-3 h-3" />
               {status.label}
             </div>
@@ -83,58 +78,56 @@ export default function BookCard({ book }: { book: Book }) {
 
           {/* Content */}
           <div className="flex-1 min-w-0">
-            <h3 className="text-lg font-serif font-semibold text-text-primary group-hover:text-accent transition-colors line-clamp-2 leading-tight">
+            <h3 className="text-lg font-serif font-semibold text-text-primary group-hover:text-brass-light transition-colors line-clamp-2 leading-tight">
               {book.title}
             </h3>
-            <p className="text-sm text-text-secondary mt-1 font-medium">
+            <p className="text-sm text-text-secondary mt-1 truncate">
               {book.author}
             </p>
 
             {/* Rating */}
-            {book.rating && (
-              <div className="flex items-center gap-1 mt-3">
+            {book.rating != null && book.rating > 0 && (
+              <div className="flex items-center gap-1 mt-2.5">
                 {[...Array(5)].map((_, i) => (
                   <RatingIcon
                     key={i}
-                    className={`w-4 h-4 ${i < book.rating!
-                      ? 'text-amber-500 fill-current'
-                      : 'text-text-muted'
-                      }`}
+                    className={`w-3.5 h-3.5 ${
+                      i < book.rating!
+                        ? 'text-brass fill-current'
+                        : 'text-border'
+                    }`}
                   />
                 ))}
-                <span className="text-xs text-text-secondary ml-2 font-medium">
+                <span className="text-xs font-mono text-text-muted ml-1.5">
                   {book.rating}/5
                 </span>
               </div>
             )}
 
             {/* Book Details */}
-            <div className="flex flex-wrap gap-4 mt-3 text-xs text-text-secondary">
+            <div className="flex flex-wrap gap-3 mt-2.5 text-xs font-mono text-text-muted">
               {book.year && (
                 <div className="flex items-center gap-1">
                   <DateIcon className="w-3 h-3" />
-                  <span className="font-medium">{book.year}</span>
+                  <span>{book.year}</span>
                 </div>
               )}
               {book.pages && (
                 <div className="flex items-center gap-1">
                   <BrandIcon className="w-3 h-3" />
-                  <span className="font-medium">{book.pages} p.</span>
+                  <span>{book.pages} pp.</span>
                 </div>
               )}
             </div>
 
             {/* Publisher */}
             {book.publisher && (
-              <p className="text-xs text-text-muted mt-2 font-medium">
+              <p className="text-xs text-text-muted mt-1.5 truncate">
                 {book.publisher}
               </p>
             )}
           </div>
         </div>
-
-        {/* Hover Effect Overlay */}
-        <div className="absolute inset-0 bg-gradient-to-r from-accent/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 rounded-2xl pointer-events-none" />
       </div>
     </Link>
   )

@@ -15,18 +15,15 @@ export default function NightstandStack({ books }: NightstandStackProps) {
     <section className="mb-12">
       <div className="mb-4 flex items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-mono uppercase tracking-[0.18em] text-[var(--accent)]">
+          <p className="text-xs font-mono uppercase tracking-[0.18em] text-brass">
             Mesa de cabeceira
           </p>
-          <h2
-            className="text-2xl font-semibold text-[var(--text-primary)]"
-            style={{ fontFamily: 'var(--font-serif)' }}
-          >
-            Lendo agora
+          <h2 className="font-serif text-2xl font-semibold text-text-primary">
+            Em leitura
           </h2>
         </div>
-        <span className="text-xs font-mono text-[var(--text-muted)]">
-          {books.length} volume(s) empilhado(s)
+        <span className="text-xs font-mono text-text-muted">
+          {books.length} volume(s) à mão
         </span>
       </div>
 
