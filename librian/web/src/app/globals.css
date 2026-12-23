@@ -1,51 +1,103 @@
 @import "tailwindcss";
 
 :root {
-  /* Estante & Latão — madeira escura, papel quente e cobre fosco (sem glows de IA) */
-  --background: #14110e;
-  --background-elevated: #1a1612;
-  --surface: #1f1a15;
-  --surface-secondary: #29221b;
-  --surface-input: #110e0b;
-  --accent: #d4a574;
-  --accent-light: #e5c39c;
-  --accent-dark: #b3824f;
-  --accent-muted: rgba(212, 165, 116, 0.14);
+  /* Madeira escura — superfícies de armazenamento (estante, painéis) */
+  --wood-deep: #14110e;
+  --wood-panel: #1a1612;
+  --wood-surface: #1f1a15;
+  --wood-elevated: #29221b;
+  --wood-ledge: #2f2318;
+  --wood-input: #110e0b;
+  --wood-border: #3a3026;
+  --wood-border-light: #4f4235;
+  --wood-border-subtle: #2c241c;
+  --wood-border-strong: #5c4c3c;
 
+  /* Papel / Creme — superfícies de leitura e escrita (sinopse, anotações, Ex Libris, cartões de busca) */
+  --paper: #f3eadb;
+  --paper-elevated: #f8f1e4;
+  --paper-border: #d8cab3;
+  --paper-ink: #221a13;
+  --paper-muted: #5a4e41;
+
+  /* Latão — ações principais e destaques (≤ 5% da tela) */
+  --brass: #d4a574;
+  --brass-light: #e5c39c;
+  --brass-dark: #b3824f;
+  --brass-ink: #1a1208;
+  --brass-muted: rgba(212, 165, 116, 0.14);
+
+  /* Aliases semânticos (compatibilidade e consistência) */
+  --background: var(--wood-deep);
+  --background-elevated: var(--wood-panel);
+  --surface: var(--wood-surface);
+  --surface-secondary: var(--wood-elevated);
+  --surface-input: var(--wood-input);
+  --accent: var(--brass);
+  --accent-light: var(--brass-light);
+  --accent-dark: var(--brass-dark);
+  --accent-muted: var(--brass-muted);
+
+  /* Contraste >= 4.5:1 sobre madeira escura */
   --text-primary: #f4eee4;
-  --text-secondary: #c5bbb0;
-  --text-muted: #8f8477;
+  --text-secondary: #cfc5b8;
+  --text-muted: #9e9284;
 
-  --border: #3a3026;
-  --border-light: #4f4235;
-  --border-subtle: #2c241c;
-  --border-strong: #5c4c3c;
+  --border: var(--wood-border);
+  --border-light: var(--wood-border-light);
+  --border-subtle: var(--wood-border-subtle);
+  --border-strong: var(--wood-border-strong);
 
-  --card-background: #1f1a15;
+  --card-background: var(--wood-surface);
   --card-border: #332a21;
   --card-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
 
-  --hover: #29221b;
+  --hover: var(--wood-elevated);
   --active: #342b22;
 
-  --success: #3dba8a;
+  --success: #4cc394;
   --success-light: #163a2d;
   --warning: #e0a04a;
   --warning-light: #3d2a12;
-  --info: #6b9fd4;
+  --info: #78ace0;
   --info-light: #1a2d42;
-  --danger: #e07070;
+  --danger: #e47c7c;
   --danger-light: #3a1a1a;
 
+  /* Tipografia: Fraunces (títulos/livros/números), DM Sans (UI), Geist Mono (metadados) */
   --font-sans: var(--font-dm-sans), "Segoe UI", sans-serif;
   --font-serif: var(--font-fraunces), Georgia, serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  /* Movimento padrão */
+  --ease-librian: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --duration-fast: 250ms;
+  --duration-base: 320ms;
+  --duration-slow: 400ms;
 
   --radius-field: 0.75rem;
   --radius-panel: 1.25rem;
 }
 
 @theme inline {
+  --color-wood-deep: var(--wood-deep);
+  --color-wood-panel: var(--wood-panel);
+  --color-wood-surface: var(--wood-surface);
+  --color-wood-elevated: var(--wood-elevated);
+  --color-wood-ledge: var(--wood-ledge);
+  --color-wood-input: var(--wood-input);
+
+  --color-paper: var(--paper);
+  --color-paper-elevated: var(--paper-elevated);
+  --color-paper-border: var(--paper-border);
+  --color-paper-ink: var(--paper-ink);
+  --color-paper-muted: var(--paper-muted);
+
+  --color-brass: var(--brass);
+  --color-brass-light: var(--brass-light);
+  --color-brass-dark: var(--brass-dark);
+  --color-brass-ink: var(--brass-ink);
+
   --color-background: var(--background);
   --color-surface: var(--surface);
   --color-surface-secondary: var(--surface-secondary);
@@ -58,6 +110,22 @@
   --color-border: var(--border);
   --color-border-subtle: var(--border-subtle);
   --color-card: var(--card-background);
+  --color-hover: var(--hover);
+
+  --color-success: var(--success);
+  --color-success-light: var(--success-light);
+  --color-warning: var(--warning);
+  --color-warning-light: var(--warning-light);
+  --color-info: var(--info);
+  --color-info-light: var(--info-light);
+  --color-danger: var(--danger);
+  --color-danger-light: var(--danger-light);
+
+  --font-sans: var(--font-sans);
+  --font-serif: var(--font-serif);
+  --font-mono: var(--font-mono);
+
+  --ease-librian: var(--ease-librian);
 }
 
 body {
@@ -86,7 +154,10 @@ body {
     inset 4px 0 6px rgba(255, 255, 255, 0.08),
     inset -4px 0 8px rgba(0, 0, 0, 0.35),
     2px 0 6px rgba(0, 0, 0, 0.45);
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+  transition:
+    transform var(--duration-base) var(--ease-librian),
+    box-shadow var(--duration-base) var(--ease-librian),
+    opacity var(--duration-fast) var(--ease-librian);
 }
 
 /* Vinco lateral da dobra da capa dura */
@@ -122,23 +193,36 @@ body {
 }
 
 .book-spine:hover {
-  transform: translateY(-9px) rotate(-0.8deg);
+  transform: translateY(-12px);
   box-shadow:
     inset 4px 0 6px rgba(255, 255, 255, 0.12),
     inset -4px 0 8px rgba(0, 0, 0, 0.38),
-    6px 10px 18px rgba(0, 0, 0, 0.55);
+    6px 12px 20px rgba(0, 0, 0, 0.58);
   z-index: 10;
 }
 
 .book-spine[data-selected="true"] {
-  transform: translateY(-18px);
+  transform: translateY(-16px);
   box-shadow:
     inset 4px 0 8px rgba(255, 255, 255, 0.14),
     inset -4px 0 8px rgba(0, 0, 0, 0.35),
     0 16px 26px rgba(0, 0, 0, 0.65);
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--brass);
   outline-offset: 2px;
   z-index: 20;
+}
+
+/* Superfície de papel creme — exclusiva para leitura e escrita */
+.paper-sheet {
+  background-color: var(--paper);
+  background-image:
+    radial-gradient(rgba(34, 26, 19, 0.035) 0.75px, transparent 0.75px);
+  background-size: 10px 10px;
+  color: var(--paper-ink);
+  border: 1px solid var(--paper-border);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 10px 28px -18px rgba(0, 0, 0, 0.7);
 }
 
 /* Materiais táteis por encadernação */
@@ -204,7 +288,7 @@ body {
   height: 100%;
   transform-style: preserve-3d;
   -webkit-transform-style: preserve-3d;
-  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform var(--duration-slow) var(--ease-librian);
 }
 
 .book-3d-face {
@@ -265,12 +349,12 @@ input,
 textarea,
 select {
   transition:
-    color 0.2s ease,
-    background-color 0.2s ease,
-    border-color 0.2s ease,
-    box-shadow 0.2s ease,
-    transform 0.15s ease,
-    opacity 0.2s ease;
+    color var(--duration-fast) var(--ease-librian),
+    background-color var(--duration-fast) var(--ease-librian),
+    border-color var(--duration-fast) var(--ease-librian),
+    box-shadow var(--duration-fast) var(--ease-librian),
+    transform var(--duration-fast) var(--ease-librian),
+    opacity var(--duration-fast) var(--ease-librian);
 }
 
 /* Campos de formulário — contraste real */
@@ -507,14 +591,28 @@ textarea::placeholder {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
   .animate-hero-glow {
     animation: none;
     opacity: 0.75;
   }
+
+  .book-spine:hover,
+  .book-spine[data-selected="true"] {
+    transform: none;
+  }
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--brass);
   outline-offset: 2px;
 }
 

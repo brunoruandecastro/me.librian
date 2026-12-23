@@ -102,20 +102,20 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={openShelf}
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)]/50 hover:bg-[var(--hover)]"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-wood-surface px-4 py-2.5 text-sm font-semibold text-text-primary transition hover:border-brass/50 hover:bg-hover cursor-pointer"
               >
-                <ShelfIcon className="h-4 w-4 text-[var(--accent)]" />
+                <ShelfIcon className="h-4 w-4 text-text-secondary" />
                 Gaveta rápida
               </button>
               <Link
                 href="/shelf"
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--border)] px-4 py-2.5 text-sm font-semibold text-[var(--text-secondary)] transition hover:border-[var(--accent)]/50 hover:text-[var(--accent-light)]"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm font-semibold text-text-secondary transition hover:border-brass/50 hover:text-brass-light"
               >
                 Estante completa
               </Link>
               <Link
                 href="/books/new"
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-[#1a1208] transition hover:bg-[var(--accent-light)]"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brass px-4 py-2.5 text-sm font-semibold text-brass-ink transition hover:bg-brass-light"
               >
                 <AddBookIcon className="h-4 w-4" />
                 Adicionar volume
@@ -123,24 +123,24 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="mt-6 flex flex-wrap gap-8 border-t border-[var(--border-subtle)] pt-5">
+          <div className="mt-6 flex flex-wrap gap-8 border-t border-border-subtle pt-5">
             <div>
-              <div className="text-2xl font-bold font-mono text-[var(--text-primary)]">
+              <div className="text-3xl font-semibold font-serif leading-none text-text-primary">
                 <CountUp value={loadingBooks ? 0 : totalBooks} />
               </div>
-              <div className="text-xs uppercase tracking-[0.14em] text-[var(--text-muted)]">Volumes</div>
+              <div className="mt-1.5 text-xs font-mono uppercase tracking-[0.14em] text-text-muted">Volumes</div>
             </div>
             <div>
-              <div className="text-2xl font-bold font-mono text-[var(--accent)]">
+              <div className="text-3xl font-semibold font-serif leading-none text-brass">
                 <CountUp value={loadingBooks ? 0 : readingCount} />
               </div>
-              <div className="text-xs uppercase tracking-[0.14em] text-[var(--text-muted)]">Lendo</div>
+              <div className="mt-1.5 text-xs font-mono uppercase tracking-[0.14em] text-text-muted">Lendo</div>
             </div>
             <div>
-              <div className="text-2xl font-bold font-mono text-[var(--text-primary)]">
+              <div className="text-3xl font-semibold font-serif leading-none text-text-primary">
                 <CountUp value={loadingBooks ? 0 : readCount} />
               </div>
-              <div className="text-xs uppercase tracking-[0.14em] text-[var(--text-muted)]">Lidos</div>
+              <div className="mt-1.5 text-xs font-mono uppercase tracking-[0.14em] text-text-muted">Lidos</div>
             </div>
           </div>
 
