@@ -270,27 +270,24 @@ function ShelfPageContent() {
                 <ShelfIcon className="h-3.5 w-3.5" />
                 Estante completa
               </div>
-              <h1
-                className="text-4xl font-semibold text-[var(--text-primary)]"
-                style={{ fontFamily: 'var(--font-serif)' }}
-              >
-                Gerencie suas leituras
+              <h1 className="font-serif text-4xl font-semibold text-text-primary">
+                Inventário da estante
               </h1>
-              <p className="mt-2 max-w-2xl text-[var(--text-secondary)]">
-                Altere status, edite detalhes, duplique para variar só o necessário ou remova volumes da estante.
+              <p className="mt-2 max-w-2xl text-text-secondary">
+                Altere a situação de leitura, atualize a ficha catalográfica, duplique edições ou retire volumes das prateleiras.
               </p>
               {query && (
-                <p className="mt-2 text-sm text-[var(--accent-light)]">
-                  Busca: “{query}” · {pageMeta.totalElements} resultado(s)
+                <p className="mt-2 font-mono text-xs text-brass-light">
+                  Busca por “{query}” · {pageMeta.totalElements} volume(s) encontrado(s)
                 </p>
               )}
             </div>
             <Link
               href="/books/new"
-              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-5 py-3 font-semibold text-[#1a1208] transition hover:bg-[var(--accent-light)]"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-brass px-5 py-2.5 text-sm font-semibold text-brass-ink transition hover:bg-brass-light"
             >
-              <AddBookIcon className="h-5 w-5" />
-              Adicionar livro
+              <AddBookIcon className="h-4 w-4" />
+              Catalogar volume
             </Link>
           </div>
         </section>
@@ -300,7 +297,7 @@ function ShelfPageContent() {
             books={books}
             booksPerShelf={8}
             headerLabel={`${pageMeta.totalElements} volume(s) na madeira`}
-            emptyMessage="Sua estante ainda está vazia."
+            emptyMessage="Nada por aqui. Quer procurar pelo ISBN?"
             busyBookId={busyId}
             onReorder={async (placements) => {
               await bookService.reorderBooks(placements)

@@ -88,8 +88,8 @@ export default function AppHeader() {
                   type="search"
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Buscar na estante..."
-                  className="w-full pl-12 pr-4 h-12 bg-[var(--surface-input)] border border-[var(--border-strong)] rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25 focus:border-[var(--accent)] text-text-primary placeholder:text-text-muted"
+                  placeholder="Procurar título, autor ou ISBN…"
+                  className="w-full pl-12 pr-4 h-11 bg-wood-input border border-border-strong rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brass/25 focus:border-brass text-text-primary placeholder:text-text-muted"
                   onKeyDown={(event) => {
                     if (event.key === 'Enter') {
                       event.preventDefault()
