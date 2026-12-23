@@ -2,6 +2,7 @@
 
 import Link from "next/link"
 import { useEffect, useMemo, useState } from "react"
+import EditorialSelect from "@/components/EditorialSelect"
 import ExLibrisSeal from "@/components/ExLibrisSeal"
 import TypographicCover from "@/components/TypographicCover"
 import {
@@ -737,19 +738,16 @@ export default function TactileBookshelf({
               {flipped3d ? 'Ver capa' : 'Virar 3D'}
             </button>
             {onStatusChange && (
-              <select
-                aria-label="Alterar status"
+              <EditorialSelect
+                ariaLabel="Alterar situação do volume"
                 value={selectedBook.status}
                 disabled={busyBookId === selectedBook.id}
-                onChange={(e) => onStatusChange(selectedBook, e.target.value as ApiBookStatus)}
-                className="field-input !w-auto min-h-[44px] min-w-[9.5rem] !py-2 !px-3 text-xs"
-              >
-                {BOOK_STATUS_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => onStatusChange(selectedBook, val as ApiBookStatus)}
+                options={BOOK_STATUS_OPTIONS}
+                align="right"
+                direction="up"
+                className="min-w-[9.5rem]"
+              />
             )}
             {showDetailLinks && (
               <Link
