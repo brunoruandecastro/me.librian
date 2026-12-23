@@ -34,17 +34,24 @@ export interface SpineAppearance {
   widthPx: number
 }
 
+/** Paleta curada de 6 encadernações clássicas, todas com filetes de latão e contraste >= 4.5:1 */
 export const BOOKBINDING_SWATCHES: Array<{ label: string; bg: string; fg: string; foil: string }> = [
-  { label: 'Terracota', bg: '#74382c', fg: '#f5efe4', foil: '#e0b37e' },
-  { label: 'Verde biblioteca', bg: '#324838', fg: '#f4efe6', foil: '#d8ab74' },
-  { label: 'Azul prússia', bg: '#273c4d', fg: '#f4efe6', foil: '#ddb17c' },
-  { label: 'Ocre envelhecido', bg: '#9b6a35', fg: '#1a1209', foil: '#382410' },
-  { label: 'Bordô vinho', bg: '#5a2934', fg: '#f5eee4', foil: '#e3b886' },
-  { label: 'Linho cru', bg: '#a89272', fg: '#1a140d', foil: '#3b2b1a' },
-  { label: 'Carvão', bg: '#2e2b29', fg: '#f3ece0', foil: '#d4a574' },
-  { label: 'Ameixa seca', bg: '#483447', fg: '#f4eee6', foil: '#dfb27d' },
-  { label: 'Couro caramelo', bg: '#6e5239', fg: '#f6efe4', foil: '#e5bc8a' },
+  { label: 'Terracota', bg: '#74382c', fg: '#f5efe4', foil: '#d4a574' },
+  { label: 'Verde biblioteca', bg: '#2f4636', fg: '#f4efe6', foil: '#d4a574' },
+  { label: 'Azul prússia', bg: '#243848', fg: '#f4efe6', foil: '#d4a574' },
+  { label: 'Bordô vinho', bg: '#582732', fg: '#f5eee4', foil: '#d4a574' },
+  { label: 'Couro caramelo', bg: '#6b4c33', fg: '#f6efe4', foil: '#e5c39c' },
+  { label: 'Carvão', bg: '#2d2926', fg: '#f3ece0', foil: '#d4a574' },
 ]
+
+/** Ajusta o tamanho da fonte da lombada conforme o comprimento do título */
+export function spineTitleFontSizePx(title: string): number {
+  const len = (title || '').trim().length
+  if (len <= 14) return 13
+  if (len <= 24) return 11.5
+  if (len <= 36) return 10.5
+  return 9.5
+}
 
 const MATERIALS: BindingMaterial[] = ['linen', 'leather', 'paper', 'cloth']
 
