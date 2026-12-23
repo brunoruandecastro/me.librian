@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { use, useEffect, useState } from "react"
+import { use, useEffect, useRef, useState } from "react"
 import Layout from "@/components/Layout"
 import ProtectedRoute from "@/components/ProtectedRoute"
 import BookEditModal from "@/components/BookEditModal"
@@ -17,47 +17,21 @@ import {
   EditIcon,
   PublisherIcon,
   RatingIcon,
-  ReadIcon,
-  ReadingIcon,
   SuccessIcon,
-  UnreadIcon,
-  WishlistIcon,
 } from "@/lib/icons"
 import { BOOK_STATUS_OPTIONS, spineAppearance, statusLabel } from "@/lib/bookStatus"
 import {
   ApiBookStatus,
   Book,
   bookService,
-  mapApiStatusToUi,
-  UiBookStatus,
 } from "@/services/bookService"
 
 type Props = {
   params: Promise<{ id: string }>
 }
 
-const statusConfig = {
-  read: {
-    label: 'Lido',
-    icon: ReadIcon,
-    badgeClass: 'bg-wood-surface text-text-primary border-border',
-  },
-  reading: {
-    label: 'Lendo',
-    icon: ReadingIcon,
-    badgeClass: 'bg-brass text-brass-ink border-brass',
-  },
-  unread: {
-    label: 'Na estante',
-    icon: UnreadIcon,
-    badgeClass: 'bg-wood-input text-text-secondary border-border',
-  },
-  wishlist: {
-    label: 'Lista de desejos',
-    icon: WishlistIcon,
-    badgeClass: 'bg-wood-surface text-text-secondary border-border',
-  },
-}
+const PRIMARY_STATUSES: ApiBookStatus[] = ['OWNED', 'READING', 'READ', 'WISHLIST']
+const SECONDARY_STATUSES: ApiBookStatus[] = ['PAUSED_READING', 'DONATING', 'SELLING']
 
 function extractDominantColor(url: string, fallbackHex: string): Promise<string> {
   return new Promise((resolve) => {
@@ -105,10 +79,22 @@ export default function BookDetailPage({ params }: Props) {
   const [editFocus, setEditFocus] = useState<BookEditFocusField | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [flipped3d, setFlipped3d] = useState(false)
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false)
   const [tintColor, setTintColor] = useState<string | null>(null)
   const [dialog, setDialog] = useState<{ title: string; message: string } | null>(null)
+  const moreMenuRef = useRef<HTMLDivElement>(null)
 
   const openEdit = (field: BookEditFocusField = 'title') => setEditFocus(field)
+
+  useEffect(() => {
+    const onPointerDown = (event: MouseEvent) => {
+      if (!moreMenuRef.current?.contains(event.target as Node)) {
+        setMoreMenuOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    return () => document.removeEventListener('mousedown', onPointerDown)
+  }, [])
 
   useEffect(() => {
     if (!book) return
@@ -144,9 +130,7 @@ export default function BookDetailPage({ params }: Props) {
     load()
   }, [id])
 
-  const uiStatus: UiBookStatus = book ? mapApiStatusToUi(book.status) : 'unread'
-  const status = statusConfig[uiStatus]
-  const StatusIcon = status.icon
+  const isSecondaryStatus = book ? SECONDARY_STATUSES.includes(book.status) : false
 
   const handleStatusChange = async (nextStatus: ApiBookStatus) => {
     if (!book || book.status === nextStatus) return
@@ -355,15 +339,8 @@ export default function BookDetailPage({ params }: Props) {
                   })()}
                 </div>
 
-                <div className="min-w-0 space-y-7">
+                <div className="min-w-0 space-y-6">
                   <div>
-                    <div
-                      className={`mb-4 inline-flex items-center gap-2 rounded-full border px-3 py-1 font-mono text-xs font-medium ${status.badgeClass}`}
-                    >
-                      <StatusIcon className="h-3.5 w-3.5" />
-                      {status.label}
-                    </div>
-
                     <button
                       type="button"
                       onClick={() => openEdit('title')}
@@ -414,26 +391,52 @@ export default function BookDetailPage({ params }: Props) {
                         <EditIcon className="h-4 w-4" />
                         Editar ficha
                       </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={handleDuplicate}
-                        className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-wood-surface text-text-secondary transition hover:border-brass/50 hover:text-brass-light disabled:opacity-60 cursor-pointer"
-                        title="Duplicar volume"
-                        aria-label="Duplicar volume"
-                      >
-                        <DuplicateIcon className="h-4 w-4" />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => setConfirmDelete(true)}
-                        className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-wood-surface text-text-secondary transition hover:border-danger hover:text-danger disabled:opacity-60 cursor-pointer"
-                        title="Retirar da estante"
-                        aria-label="Retirar da estante"
-                      >
-                        <DeleteIcon className="h-4 w-4" />
-                      </button>
+
+                      <div ref={moreMenuRef} className="relative">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          aria-expanded={moreMenuOpen}
+                          aria-haspopup="menu"
+                          aria-label="Mais ações do volume"
+                          onClick={() => setMoreMenuOpen((prev) => !prev)}
+                          className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-wood-surface text-text-secondary transition hover:border-brass/50 hover:text-brass-light disabled:opacity-60 cursor-pointer font-mono text-base"
+                        >
+                          ⋯
+                        </button>
+
+                        {moreMenuOpen && (
+                          <div
+                            role="menu"
+                            className="absolute right-0 mt-1.5 w-48 rounded-2xl border border-border bg-wood-panel p-1.5 shadow-xl z-40"
+                          >
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setMoreMenuOpen(false)
+                                void handleDuplicate()
+                              }}
+                              className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl px-3 text-sm text-text-secondary hover:bg-hover hover:text-text-primary cursor-pointer"
+                            >
+                              <DuplicateIcon className="h-4 w-4" />
+                              Duplicar exemplar
+                            </button>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setMoreMenuOpen(false)
+                                setConfirmDelete(true)
+                              }}
+                              className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl px-3 text-sm text-danger hover:bg-danger-light cursor-pointer"
+                            >
+                              <DeleteIcon className="h-4 w-4" />
+                              Retirar da estante
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
 
@@ -441,40 +444,66 @@ export default function BookDetailPage({ params }: Props) {
                     <p className="mb-2.5 font-mono text-xs uppercase tracking-[0.16em] text-text-muted">
                       Situação na estante
                     </p>
-                    <div
-                      role="group"
-                      aria-label="Situação na estante"
-                      className="inline-flex flex-wrap gap-1 rounded-2xl border border-border bg-wood-input p-1.5"
-                    >
-                      {BOOK_STATUS_OPTIONS.map((option) => {
-                        const active = book.status === option.value
-                        return (
-                          <button
-                            key={option.value}
-                            type="button"
-                            aria-pressed={active}
-                            disabled={busy}
-                            onClick={() => handleStatusChange(option.value)}
-                            className={`min-h-[44px] rounded-xl px-3.5 text-xs font-medium transition disabled:opacity-60 cursor-pointer ${
-                              active
-                                ? 'bg-brass font-semibold text-brass-ink shadow-sm'
-                                : 'text-text-secondary hover:bg-wood-surface hover:text-text-primary'
-                            }`}
-                          >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div
+                        role="group"
+                        aria-label="Situação principal na estante"
+                        className="inline-flex flex-wrap gap-1 rounded-2xl border border-border bg-wood-input p-1.5"
+                      >
+                        {BOOK_STATUS_OPTIONS.filter((o) => PRIMARY_STATUSES.includes(o.value)).map((option) => {
+                          const active = book.status === option.value
+                          return (
+                            <button
+                              key={option.value}
+                              type="button"
+                              aria-pressed={active}
+                              disabled={busy}
+                              onClick={() => handleStatusChange(option.value)}
+                              className={`min-h-[44px] rounded-xl px-3.5 text-xs font-medium transition disabled:opacity-60 cursor-pointer ${
+                                active
+                                  ? 'bg-brass font-semibold text-brass-ink shadow-sm'
+                                  : 'text-text-secondary hover:bg-wood-surface hover:text-text-primary'
+                              }`}
+                            >
+                              {option.label}
+                            </button>
+                          )
+                        })}
+                      </div>
+
+                      <label htmlFor="secondary-status" className="sr-only">
+                        Outras situações
+                      </label>
+                      <select
+                        id="secondary-status"
+                        value={isSecondaryStatus ? book.status : ''}
+                        disabled={busy}
+                        onChange={(e) => {
+                          if (e.target.value) {
+                            void handleStatusChange(e.target.value as ApiBookStatus)
+                          }
+                        }}
+                        className={`field-input !w-auto min-h-[44px] !py-2 !px-3 text-xs ${
+                          isSecondaryStatus ? '!border-brass !text-brass-light' : ''
+                        }`}
+                      >
+                        <option value="">Outro…</option>
+                        {BOOK_STATUS_OPTIONS.filter((o) => SECONDARY_STATUSES.includes(o.value)).map((option) => (
+                          <option key={option.value} value={option.value}>
                             {option.label}
-                          </button>
-                        )
-                      })}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                   </div>
                 </div>
               </section>
 
-              {/* Conteúdo: Papel (leitura/escrita) + Ficha técnica (Geist Mono sobre madeira) */}
-              <div className="grid gap-8 lg:grid-cols-[1.45fr_1fr] lg:gap-10">
-                <div className="space-y-6">
-                  <section className="paper-sheet rounded-2xl p-6 sm:p-8">
-                    <div className="mb-3 flex items-center justify-between border-b border-paper-border pb-2.5">
+              {/* Conteúdo: Uma única folha de papel (Sinopse + Anotações) + Ficha técnica (Geist Mono) */}
+              <div className="grid gap-8 lg:grid-cols-[1.5fr_1fr] lg:gap-10">
+                <section className="paper-sheet rounded-2xl p-6 sm:p-8 space-y-8">
+                  <div>
+                    <div className="mb-3 flex items-center justify-between">
                       <h2 className="font-serif text-xl font-semibold text-paper-ink">
                         Sinopse
                       </h2>
@@ -499,10 +528,10 @@ export default function BookDetailPage({ params }: Props) {
                         Nenhuma sinopse anotada ainda — toque para registrar.
                       </button>
                     )}
-                  </section>
+                  </div>
 
-                  <section className="paper-sheet rounded-2xl p-6 sm:p-8">
-                    <div className="mb-3 flex items-center justify-between border-b border-paper-border pb-2.5">
+                  <div className="border-t border-paper-border pt-7">
+                    <div className="mb-3 flex items-center justify-between">
                       <h2 className="font-serif text-xl font-semibold text-paper-ink">
                         Anotações de leitura
                       </h2>
@@ -527,8 +556,8 @@ export default function BookDetailPage({ params }: Props) {
                         Folha em branco — toque para guardar trechos ou impressões.
                       </button>
                     )}
-                  </section>
-                </div>
+                  </div>
+                </section>
 
                 <aside className="rounded-2xl border border-border bg-wood-surface p-6 self-start">
                   <div className="mb-4 flex items-center justify-between border-b border-border-subtle pb-3">
