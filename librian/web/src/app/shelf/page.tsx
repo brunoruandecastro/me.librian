@@ -1,7 +1,7 @@
 "use client"
 
 import Link from 'next/link'
-import { Suspense, useCallback, useEffect, useState } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Layout from '@/components/Layout'
 import ProtectedRoute from '@/components/ProtectedRoute'
@@ -19,6 +19,7 @@ import {
   EditIcon,
   ShelfIcon,
   SuccessIcon,
+  UploadIcon,
 } from '@/lib/icons'
 import { BOOK_STATUS_OPTIONS, statusLabel } from '@/lib/bookStatus'
 import { ApiBookStatus, Book, BookPage, bookService, Shelf } from '@/services/bookService'
@@ -30,6 +31,7 @@ type DialogState = {
 }
 
 type StatusFilter = 'ALL' | ApiBookStatus
+type ViewMode = 'shelf' | 'list'
 
 const PAGE_SIZE = 16
 
@@ -37,6 +39,7 @@ function ShelfPageContent() {
   const searchParams = useSearchParams()
   const query = (searchParams.get('q') || '').trim()
 
+  const [viewMode, setViewMode] = useState<ViewMode>(query ? 'list' : 'shelf')
   const [books, setBooks] = useState<Book[]>([])
   const [pageMeta, setPageMeta] = useState<Pick<BookPage, 'page' | 'totalPages' | 'totalElements' | 'first' | 'last'>>({
     page: 0,
@@ -52,14 +55,27 @@ function ShelfPageContent() {
   const [shelves, setShelves] = useState<Shelf[]>([])
   const [activeShelfId, setActiveShelfId] = useState<string | null>(null)
   const [shelfModal, setShelfModal] = useState<{ mode: 'create' | 'edit'; shelf?: Shelf } | null>(null)
+  const [xlsxModalOpen, setXlsxModalOpen] = useState(false)
   const [shelfName, setShelfName] = useState('')
   const [shelfDesc, setShelfDesc] = useState('')
   const [shelfPublic, setShelfPublic] = useState(true)
   const [assigningBook, setAssigningBook] = useState<Book | null>(null)
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<Book | null>(null)
   const [editingBook, setEditingBook] = useState<Book | null>(null)
   const [dialog, setDialog] = useState<DialogState | null>(null)
+  const menuContainerRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const onPointerDown = (event: MouseEvent) => {
+      if (!menuContainerRef.current?.contains(event.target as Node)) {
+        setOpenMenuId(null)
+      }
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    return () => document.removeEventListener('mousedown', onPointerDown)
+  }, [])
 
   const loadShelves = useCallback(async () => {
     try {
@@ -106,6 +122,8 @@ function ShelfPageContent() {
   useEffect(() => {
     loadBooks()
   }, [loadBooks])
+
+  const activeShelf = shelves.find((s) => s.id === activeShelfId) || null
 
   const openCreateShelfModal = () => {
     setShelfName('')
@@ -197,7 +215,7 @@ function ShelfPageContent() {
       await loadBooks()
       setDialog({
         tone: 'success',
-        title: 'Status atualizado',
+        title: 'Situação atualizada',
         message: `“${book.title}” agora está como ${statusLabel(status)}.`,
       })
     } catch (err) {
@@ -218,7 +236,7 @@ function ShelfPageContent() {
       await loadBooks()
       setDialog({
         tone: 'success',
-        title: 'Livro duplicado',
+        title: 'Exemplar duplicado',
         message: `Criamos “${copy.title}”. Você pode editar só o que precisar na cópia.`,
       })
     } catch (err) {
@@ -239,7 +257,6 @@ function ShelfPageContent() {
       setBusyId(book.id)
       await bookService.deleteBook(book.id)
       setConfirmDelete(null)
-      // se apagar o último da página, volta uma
       if (books.length === 1 && page > 0) {
         setPage((current) => current - 1)
       } else {
@@ -247,7 +264,7 @@ function ShelfPageContent() {
       }
       setDialog({
         tone: 'success',
-        title: 'Livro removido',
+        title: 'Volume retirado',
         message: `“${book.title}” saiu da sua estante.`,
       })
     } catch (err) {
@@ -263,36 +280,159 @@ function ShelfPageContent() {
 
   return (
     <>
-      <section className="mb-10">
-          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-            <div>
-              <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[var(--accent)]/25 bg-[var(--accent-muted)] px-3 py-1 text-xs uppercase tracking-[0.18em] text-[var(--accent-light)]">
-                <ShelfIcon className="h-3.5 w-3.5" />
-                Estante completa
-              </div>
-              <h1 className="font-serif text-4xl font-semibold text-text-primary">
-                Inventário da estante
-              </h1>
-              <p className="mt-2 max-w-2xl text-text-secondary">
-                Altere a situação de leitura, atualize a ficha catalográfica, duplique edições ou retire volumes das prateleiras.
+      {/* Cabeçalho compacto */}
+      <section className="mb-6 pt-2">
+        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+          <div>
+            <p className="mb-1 font-mono text-xs uppercase tracking-[0.18em] text-brass">
+              Acervo · {pageMeta.totalElements} volume(s)
+            </p>
+            <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-text-primary">
+              Inventário da estante
+            </h1>
+            {query && (
+              <p className="mt-1.5 font-mono text-xs text-brass-light">
+                Busca por “{query}” · {pageMeta.totalElements} volume(s) encontrado(s)
               </p>
-              {query && (
-                <p className="mt-2 font-mono text-xs text-brass-light">
-                  Busca por “{query}” · {pageMeta.totalElements} volume(s) encontrado(s)
-                </p>
-              )}
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* Alternador Estante | Lista */}
+            <div
+              role="group"
+              aria-label="Modo de visualização"
+              className="inline-flex items-center rounded-xl border border-border bg-wood-input p-1"
+            >
+              <button
+                type="button"
+                aria-pressed={viewMode === 'shelf'}
+                onClick={() => setViewMode('shelf')}
+                className={`min-h-[36px] rounded-lg px-3.5 font-mono text-xs transition cursor-pointer ${
+                  viewMode === 'shelf'
+                    ? 'bg-brass font-semibold text-brass-ink'
+                    : 'text-text-secondary hover:text-text-primary'
+                }`}
+              >
+                Estante
+              </button>
+              <button
+                type="button"
+                aria-pressed={viewMode === 'list'}
+                onClick={() => setViewMode('list')}
+                className={`min-h-[36px] rounded-lg px-3.5 font-mono text-xs transition cursor-pointer ${
+                  viewMode === 'list'
+                    ? 'bg-brass font-semibold text-brass-ink'
+                    : 'text-text-secondary hover:text-text-primary'
+                }`}
+              >
+                Lista
+              </button>
             </div>
+
+            <button
+              type="button"
+              onClick={() => setXlsxModalOpen(true)}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-border bg-wood-surface px-3.5 text-xs font-mono text-text-secondary transition hover:border-brass/50 hover:text-brass-light cursor-pointer"
+            >
+              <UploadIcon className="h-4 w-4" />
+              Planilha
+            </button>
+
             <Link
               href="/books/new"
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-brass px-5 py-2.5 text-sm font-semibold text-brass-ink transition hover:bg-brass-light"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-brass px-4 py-2 text-sm font-semibold text-brass-ink transition hover:bg-brass-light"
             >
               <AddBookIcon className="h-4 w-4" />
-              Catalogar volume
+              Catalogar
             </Link>
           </div>
-        </section>
+        </div>
+      </section>
 
-        <div className="mb-8 space-y-4">
+      {/* Barra única de filtros (Prateleiras + Status) */}
+      <section className="mb-6 rounded-2xl border border-border bg-wood-surface p-3.5 sm:p-4 space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <label htmlFor="shelf-select" className="sr-only">Prateleira</label>
+          <select
+            id="shelf-select"
+            value={activeShelfId ?? ''}
+            onChange={(e) => setActiveShelfId(e.target.value || null)}
+            className="field-input !w-auto min-h-[44px] min-w-[12rem] !py-2 !px-3 text-sm"
+          >
+            <option value="">Todas as prateleiras</option>
+            {shelves.map((shelf) => (
+              <option key={shelf.id} value={shelf.id}>
+                {shelf.name} ({shelf.bookCount})
+              </option>
+            ))}
+          </select>
+
+          {activeShelf && (
+            <button
+              type="button"
+              onClick={() => openEditShelfModal(activeShelf)}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border px-3 text-xs font-mono text-text-secondary hover:border-brass/50 hover:text-brass-light cursor-pointer"
+            >
+              <EditIcon className="h-3.5 w-3.5" />
+              Editar prateleira
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={openCreateShelfModal}
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border px-3 text-xs font-mono text-text-secondary hover:border-brass/50 hover:text-brass-light cursor-pointer"
+          >
+            <AddBookIcon className="h-3.5 w-3.5" />
+            Nova prateleira
+          </button>
+        </div>
+
+        <div className="flex flex-wrap gap-1.5 pt-2 border-t border-border-subtle">
+          <FilterChip active={filter === 'ALL'} onClick={() => setFilter('ALL')} label="Todos" />
+          {BOOK_STATUS_OPTIONS.map((option) => (
+            <FilterChip
+              key={option.value}
+              active={filter === option.value}
+              onClick={() => setFilter(option.value)}
+              label={option.label}
+            />
+          ))}
+        </div>
+      </section>
+
+      {error && (
+        <div className="mb-6 rounded-2xl border border-danger/30 bg-danger-light p-4 text-sm text-danger">
+          {error}
+        </div>
+      )}
+
+      {loading ? (
+        <ExLibrisSeal variant="loading" title="Consultando o catálogo da estante…" />
+      ) : books.length === 0 ? (
+        <div className="py-6">
+          <ExLibrisSeal
+            variant="empty"
+            title="Nada por aqui."
+            subtitle={
+              query
+                ? `Nenhum volume encontrado para “${query}”. Quer procurar pelo ISBN?`
+                : 'Nenhum volume nesta seleção. Quer procurar pelo ISBN e acrescentar um exemplar?'
+            }
+            action={
+              <Link
+                href="/books/new"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-brass px-5 py-2.5 text-sm font-semibold text-brass-ink transition hover:bg-brass-light"
+              >
+                <AddBookIcon className="h-4 w-4" />
+                Procurar pelo ISBN
+              </Link>
+            }
+          />
+        </div>
+      ) : viewMode === 'shelf' ? (
+        <div className="space-y-4">
           <TactileBookshelf
             books={books}
             booksPerShelf={8}
@@ -322,82 +462,18 @@ function ShelfPageContent() {
             onPageChange={handlePageChange}
           />
         </div>
-
-        <div className="mb-8">
-          <BookXlsxActions bookCount={pageMeta.totalElements} onImported={loadBooks} />
-        </div>
-
-        <div className="mb-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs uppercase tracking-[0.16em] text-[var(--text-muted)]">
-              <ShelfIcon className="h-3.5 w-3.5 text-[var(--accent)]" />
-              Prateleiras personalizadas
-            </div>
-            <button
-              type="button"
-              onClick={openCreateShelfModal}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--accent)]/40 bg-[var(--accent-muted)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-light)] transition hover:bg-[var(--accent)]/25"
-            >
-              <AddBookIcon className="h-3.5 w-3.5" />
-              Nova prateleira
-            </button>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <FilterChip
-              active={activeShelfId === null}
-              onClick={() => setActiveShelfId(null)}
-              label="Todas as prateleiras"
-            />
-            {shelves.map((shelf) => (
-              <div key={shelf.id} className="inline-flex items-center gap-1">
-                <FilterChip
-                  active={activeShelfId === shelf.id}
-                  onClick={() => setActiveShelfId(shelf.id)}
-                  label={`${shelf.name} (${shelf.bookCount})`}
-                />
-                <button
-                  type="button"
-                  onClick={() => openEditShelfModal(shelf)}
-                  title={`Editar ${shelf.name}`}
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[var(--border)] text-[var(--text-muted)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
-                >
-                  <EditIcon className="h-3 w-3" />
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="mb-6 flex flex-wrap gap-2">
-          <FilterChip active={filter === 'ALL'} onClick={() => setFilter('ALL')} label="Todos" />
-          {BOOK_STATUS_OPTIONS.map((option) => (
-            <FilterChip
-              key={option.value}
-              active={filter === option.value}
-              onClick={() => setFilter(option.value)}
-              label={option.label}
-            />
-          ))}
-        </div>
-
-        {loading && <ExLibrisSeal variant="loading" title="Consultando o catálogo da estante…" />}
-
-        {error && (
-          <div className="mb-6 rounded-2xl border border-[var(--danger)]/30 bg-[var(--danger-light)] p-4 text-[var(--danger)]">
-            {error}
-          </div>
-        )}
-
-        {!loading && (
-        <div className="space-y-3">
-          {books.map((book) => (
-            <article
-              key={book.id}
-              className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 md:p-5"
-            >
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
-                  <Link href={`/books/${book.id}`} className="flex min-w-0 flex-1 items-center gap-4">
-                    <div className="h-20 w-14 shrink-0 overflow-hidden rounded-lg border border-border bg-wood-elevated">
+      ) : (
+        <div ref={menuContainerRef} className="space-y-2.5">
+          {books.map((book) => {
+            const isMenuOpen = openMenuId === book.id
+            return (
+              <article
+                key={book.id}
+                className="rounded-2xl border border-border bg-wood-surface p-3.5 sm:p-4"
+              >
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                  <Link href={`/books/${book.id}`} className="flex min-w-0 flex-1 items-center gap-3.5">
+                    <div className="h-16 w-11 shrink-0 overflow-hidden rounded-md border border-border bg-wood-elevated">
                       {book.coverUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={book.coverUrl} alt="" className="h-full w-full object-cover" />
@@ -414,98 +490,106 @@ function ShelfPageContent() {
                       )}
                     </div>
                     <div className="min-w-0">
-                      <h2 className="truncate font-serif text-lg font-semibold text-text-primary hover:text-brass-light">
+                      <h2 className="truncate font-serif text-base sm:text-lg font-semibold text-text-primary hover:text-brass-light">
                         {book.title}
                       </h2>
-                      <p className="truncate text-sm text-text-secondary">{book.author}</p>
-                      <p className="mt-1 font-mono text-xs text-text-muted">
-                        {book.year ? `${book.year} · ` : ''}
-                        {statusLabel(book.status)}
+                      <p className="truncate text-sm text-text-secondary">
+                        {book.author}
+                        {book.year ? <span className="font-mono text-xs text-text-muted"> · {book.year}</span> : null}
                       </p>
                     </div>
                   </Link>
 
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                  <label className="sr-only" htmlFor={`status-${book.id}`}>Status</label>
-                  <select
-                    id={`status-${book.id}`}
-                    value={book.status}
-                    disabled={busyId === book.id}
-                    onChange={(event) => handleStatusChange(book, event.target.value as ApiBookStatus)}
-                    className="field-input min-w-[10rem] rounded-xl px-3 py-2 text-sm"
-                  >
-                    {BOOK_STATUS_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="flex items-center justify-end gap-2">
+                    <label className="sr-only" htmlFor={`status-${book.id}`}>Status</label>
+                    <select
+                      id={`status-${book.id}`}
+                      value={book.status}
+                      disabled={busyId === book.id}
+                      onChange={(event) => handleStatusChange(book, event.target.value as ApiBookStatus)}
+                      className="field-input !w-auto min-h-[44px] min-w-[9.5rem] !py-2 !px-3 text-xs"
+                    >
+                      {BOOK_STATUS_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
 
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={busyId === book.id}
-                      onClick={() => setAssigningBook(book)}
-                      className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-50"
-                      title="Organizar em prateleiras"
-                    >
-                      <ShelfIcon className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busyId === book.id}
-                      onClick={() => setEditingBook(book)}
-                      className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-50"
-                      title="Editar livro"
-                    >
-                      <EditIcon className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busyId === book.id}
-                      onClick={() => handleDuplicate(book)}
-                      className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-50"
-                      title="Duplicar livro"
-                    >
-                      <DuplicateIcon className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busyId === book.id}
-                      onClick={() => setConfirmDelete(book)}
-                      className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] text-[var(--text-secondary)] transition hover:border-[var(--danger)] hover:text-[var(--danger)] disabled:opacity-50"
-                      title="Excluir livro"
-                    >
-                      <DeleteIcon className="h-4 w-4" />
-                    </button>
+                    <div className="relative">
+                      <button
+                        type="button"
+                        disabled={busyId === book.id}
+                        aria-expanded={isMenuOpen}
+                        aria-haspopup="menu"
+                        aria-label={`Mais ações para ${book.title}`}
+                        onClick={() => setOpenMenuId(isMenuOpen ? null : book.id)}
+                        className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-border text-text-secondary transition hover:border-brass/50 hover:text-brass-light disabled:opacity-50 cursor-pointer font-mono text-base"
+                      >
+                        ⋯
+                      </button>
+
+                      {isMenuOpen && (
+                        <div
+                          role="menu"
+                          className="absolute right-0 mt-1.5 w-48 rounded-2xl border border-border bg-wood-panel p-1.5 shadow-xl z-40"
+                        >
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setOpenMenuId(null)
+                              setAssigningBook(book)
+                            }}
+                            className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl px-3 text-sm text-text-secondary hover:bg-hover hover:text-text-primary cursor-pointer"
+                          >
+                            <ShelfIcon className="h-4 w-4" />
+                            Prateleiras
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setOpenMenuId(null)
+                              setEditingBook(book)
+                            }}
+                            className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl px-3 text-sm text-text-secondary hover:bg-hover hover:text-text-primary cursor-pointer"
+                          >
+                            <EditIcon className="h-4 w-4" />
+                            Editar ficha
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setOpenMenuId(null)
+                              void handleDuplicate(book)
+                            }}
+                            className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl px-3 text-sm text-text-secondary hover:bg-hover hover:text-text-primary cursor-pointer"
+                          >
+                            <DuplicateIcon className="h-4 w-4" />
+                            Duplicar
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setOpenMenuId(null)
+                              setConfirmDelete(book)
+                            }}
+                            className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl px-3 text-sm text-danger hover:bg-danger-light cursor-pointer"
+                          >
+                            <DeleteIcon className="h-4 w-4" />
+                            Retirar da estante
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
-            </article>
-          ))}
-
-          {books.length === 0 && (
-            <div className="py-6">
-              <ExLibrisSeal
-                variant="empty"
-                title="Nada por aqui."
-                subtitle={
-                  query
-                    ? `Nenhum volume encontrado para “${query}”. Quer procurar pelo ISBN?`
-                    : 'Nenhum volume nesta prateleira. Quer procurar pelo ISBN e acrescentar um exemplar?'
-                }
-                action={
-                  <Link
-                    href="/books/new"
-                    className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-brass px-5 py-2.5 text-sm font-semibold text-brass-ink transition hover:bg-brass-light"
-                  >
-                    <AddBookIcon className="h-4 w-4" />
-                    Procurar pelo ISBN
-                  </Link>
-                }
-              />
-            </div>
-          )}
+              </article>
+            )
+          })}
 
           <Pagination
             className="pt-4"
@@ -514,6 +598,41 @@ function ShelfPageContent() {
             totalElements={pageMeta.totalElements}
             onPageChange={handlePageChange}
           />
+        </div>
+      )}
+
+      {xlsxModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setXlsxModalOpen(false)}
+        >
+          <div
+            className="relative w-full max-w-2xl rounded-2xl border border-border bg-wood-panel p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <h3 className="font-serif text-xl font-semibold text-text-primary">
+                Importar ou exportar planilha
+              </h3>
+              <button
+                type="button"
+                onClick={() => setXlsxModalOpen(false)}
+                className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-text-muted hover:bg-hover cursor-pointer"
+                aria-label="Fechar"
+              >
+                <CloseIcon className="h-5 w-5" />
+              </button>
+            </div>
+            <BookXlsxActions
+              bookCount={pageMeta.totalElements}
+              onImported={async () => {
+                await loadBooks()
+                setXlsxModalOpen(false)
+              }}
+            />
+          </div>
         </div>
       )}
 
@@ -526,23 +645,23 @@ function ShelfPageContent() {
             await loadBooks()
             setDialog({
               tone: 'success',
-              title: 'Livro atualizado',
-              message: `As alterações em “${updated.title}” foram salvas.`,
+              title: 'Ficha atualizada',
+              message: `As alterações em “${updated.title}” foram guardadas.`,
             })
           }}
         />
       )}
 
-        {confirmDelete && (
-          <Modal
-            title="Excluir da estante?"
-            message={`Remover “${confirmDelete.title}”? Essa ação não pode ser desfeita.`}
-            confirmLabel="Excluir"
-            danger
-            onClose={() => setConfirmDelete(null)}
-            onConfirm={handleDelete}
-          />
-        )}
+      {confirmDelete && (
+        <Modal
+          title="Retirar da estante?"
+          message={`Remover “${confirmDelete.title}”? Essa ação não pode ser desfeita.`}
+          confirmLabel="Retirar"
+          danger
+          onClose={() => setConfirmDelete(null)}
+          onConfirm={handleDelete}
+        />
+      )}
 
       {dialog && (
         <Modal
@@ -564,17 +683,17 @@ function ShelfPageContent() {
         >
           <form
             onSubmit={handleSaveShelf}
-            className="relative w-full max-w-md rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-xl space-y-4"
+            className="relative w-full max-w-md rounded-2xl border border-border bg-wood-surface p-6 shadow-xl space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-xl font-semibold text-[var(--text-primary)]">
+              <h3 className="font-serif text-xl font-semibold text-text-primary">
                 {shelfModal.mode === 'create' ? 'Nova prateleira' : 'Editar prateleira'}
               </h3>
               <button
                 type="button"
                 onClick={() => setShelfModal(null)}
-                className="rounded-lg p-1 text-[var(--text-muted)] hover:bg-[var(--hover)]"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-text-muted hover:bg-hover cursor-pointer"
                 aria-label="Fechar"
               >
                 <CloseIcon className="h-5 w-5" />
@@ -604,12 +723,12 @@ function ShelfPageContent() {
                 className="field-input"
               />
             </div>
-            <label className="flex items-center gap-2.5 text-sm text-[var(--text-secondary)] cursor-pointer">
+            <label className="flex min-h-[44px] items-center gap-2.5 text-sm text-text-secondary cursor-pointer">
               <input
                 type="checkbox"
                 checked={shelfPublic}
                 onChange={(e) => setShelfPublic(e.target.checked)}
-                className="h-4 w-4 accent-[var(--accent)]"
+                className="h-4 w-4 accent-[var(--brass)]"
               />
               Visível na minha estante pública
             </label>
@@ -618,7 +737,7 @@ function ShelfPageContent() {
                 <button
                   type="button"
                   onClick={() => handleDeleteShelf(shelfModal.shelf!)}
-                  className="rounded-xl border border-[var(--danger)]/40 px-4 py-2.5 text-sm font-semibold text-[var(--danger)] hover:bg-[var(--danger-light)]"
+                  className="min-h-[44px] rounded-xl border border-danger/40 px-4 text-sm font-semibold text-danger hover:bg-danger-light cursor-pointer"
                 >
                   Excluir
                 </button>
@@ -639,18 +758,18 @@ function ShelfPageContent() {
           onClick={() => setAssigningBook(null)}
         >
           <div
-            className="relative w-full max-w-md rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-xl space-y-4"
+            className="relative w-full max-w-md rounded-2xl border border-border bg-wood-surface p-6 shadow-xl space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-lg font-semibold text-[var(--text-primary)]">Prateleiras</h3>
-                <p className="text-xs text-[var(--text-secondary)] truncate max-w-xs">{assigningBook.title}</p>
+                <h3 className="font-serif text-lg font-semibold text-text-primary">Prateleiras</h3>
+                <p className="text-xs text-text-secondary truncate max-w-xs">{assigningBook.title}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setAssigningBook(null)}
-                className="rounded-lg p-1 text-[var(--text-muted)] hover:bg-[var(--hover)]"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-text-muted hover:bg-hover cursor-pointer"
                 aria-label="Fechar"
               >
                 <CloseIcon className="h-5 w-5" />
@@ -658,14 +777,14 @@ function ShelfPageContent() {
             </div>
             {shelves.length === 0 ? (
               <div className="py-4 text-center space-y-3">
-                <p className="text-sm text-[var(--text-secondary)]">Você ainda não criou nenhuma prateleira.</p>
+                <p className="text-sm text-text-secondary">Você ainda não criou nenhuma prateleira.</p>
                 <button
                   type="button"
                   onClick={() => {
                     setAssigningBook(null)
                     openCreateShelfModal()
                   }}
-                  className="rounded-xl bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[#1a1208]"
+                  className="min-h-[44px] rounded-xl bg-brass px-4 py-2 text-sm font-semibold text-brass-ink cursor-pointer"
                 >
                   Criar primeira prateleira
                 </button>
@@ -677,14 +796,14 @@ function ShelfPageContent() {
                   return (
                     <label
                       key={shelf.id}
-                      className="flex items-center justify-between rounded-xl border border-[var(--border)] px-3.5 py-2.5 cursor-pointer hover:border-[var(--accent)]/40"
+                      className="flex min-h-[44px] items-center justify-between rounded-xl border border-border px-3.5 py-2 cursor-pointer hover:border-brass/40"
                     >
-                      <span className="text-sm text-[var(--text-primary)]">{shelf.name}</span>
+                      <span className="text-sm text-text-primary">{shelf.name}</span>
                       <input
                         type="checkbox"
                         checked={checked}
                         onChange={() => handleToggleBookInShelf(shelf, assigningBook)}
-                        className="h-4 w-4 accent-[var(--accent)]"
+                        className="h-4 w-4 accent-[var(--brass)]"
                       />
                     </label>
                   )
@@ -702,13 +821,7 @@ export default function ShelfPage() {
   return (
     <ProtectedRoute>
       <Layout>
-        <Suspense
-          fallback={
-            <div className="flex justify-center py-20">
-              <div className="h-10 w-10 animate-spin rounded-full border-b-2 border-[var(--accent)]" />
-            </div>
-          }
-        >
+        <Suspense fallback={<ExLibrisSeal variant="loading" title="Abrindo o inventário…" />}>
           <ShelfPageContent />
         </Suspense>
       </Layout>
@@ -730,7 +843,7 @@ function FilterChip({
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={`min-h-[44px] rounded-full px-4 py-2 text-sm transition cursor-pointer ${
+      className={`min-h-[38px] rounded-full px-3.5 py-1.5 text-xs font-medium transition cursor-pointer ${
         active
           ? 'bg-brass font-semibold text-brass-ink'
           : 'border border-border text-text-secondary hover:border-brass/40 hover:text-brass-light'
@@ -766,30 +879,30 @@ function Modal({
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-md rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-6 pb-6 pt-8 text-center shadow-xl"
+        className="relative w-full max-w-md rounded-2xl border border-border bg-wood-surface px-6 pb-6 pt-8 text-center shadow-xl"
         onClick={(event) => event.stopPropagation()}
       >
         <button
           type="button"
           onClick={onClose}
-          className="absolute right-4 top-4 rounded-lg p-1 text-[var(--text-muted)] hover:bg-[var(--hover)]"
+          className="absolute right-3 top-3 inline-flex h-11 w-11 items-center justify-center rounded-xl text-text-muted hover:bg-hover cursor-pointer"
           aria-label="Fechar"
         >
           <CloseIcon className="h-5 w-5" />
         </button>
         {icon && (
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--success-light)] ring-4 ring-[var(--success)]/20">
-            <SuccessIcon className="h-6 w-6 text-[var(--success)]" />
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-success-light ring-4 ring-success/20">
+            <SuccessIcon className="h-6 w-6 text-success" />
           </div>
         )}
-        <h3 className="text-xl font-semibold text-[var(--text-primary)]">{title}</h3>
-        <p className="mt-2 text-[var(--text-secondary)]">{message}</p>
+        <h3 className="font-serif text-xl font-semibold text-text-primary">{title}</h3>
+        <p className="mt-2 text-sm text-text-secondary">{message}</p>
         <div className="mt-6 flex gap-3">
           {danger && (
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 rounded-xl border border-[var(--border)] px-4 py-3 text-[var(--text-secondary)]"
+              className="flex-1 min-h-[44px] rounded-xl border border-border px-4 text-sm text-text-secondary cursor-pointer"
             >
               Cancelar
             </button>
@@ -797,10 +910,10 @@ function Modal({
           <button
             type="button"
             onClick={onConfirm}
-            className={`flex-1 rounded-xl px-4 py-3 font-semibold ${
+            className={`flex-1 min-h-[44px] rounded-xl px-4 text-sm font-semibold cursor-pointer ${
               danger
-                ? 'bg-[var(--danger)] text-white'
-                : 'bg-[var(--accent)] text-[#1a1208] hover:bg-[var(--accent-light)]'
+                ? 'bg-danger text-white'
+                : 'bg-brass text-brass-ink hover:bg-brass-light'
             }`}
           >
             {confirmLabel}
