@@ -24,6 +24,13 @@ public interface BookRepository extends JpaRepository<Book, UUID> {
             where b.user.id = :userId
               and (:status is null or b.status = :status)
               and (
+                   :shelfId is null
+                   or exists (
+                       select s.id from Shelf s join s.books sb
+                       where s.id = :shelfId and s.user.id = :userId and sb.id = b.id
+                   )
+              )
+              and (
                    :q is null or :q = ''
                    or lower(b.title) like lower(concat('%', cast(:q as string), '%'))
                    or lower(b.author) like lower(concat('%', cast(:q as string), '%'))
@@ -34,6 +41,7 @@ public interface BookRepository extends JpaRepository<Book, UUID> {
     Page<Book> searchByUser(
             @Param("userId") UUID userId,
             @Param("status") BookStatus status,
+            @Param("shelfId") UUID shelfId,
             @Param("q") String q,
             Pageable pageable);
 

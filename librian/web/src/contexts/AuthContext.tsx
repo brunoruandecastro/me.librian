@@ -10,6 +10,19 @@ export interface User {
   picture?: string
   emailVerified: boolean
   hasPassword: boolean
+  handle?: string | null
+  bio?: string | null
+  publicShelf?: boolean
+  handleChangeAvailableAt?: string | null
+  previousHandle?: string | null
+}
+
+export interface UpdateProfileInput {
+  name: string
+  picture?: string
+  handle?: string
+  bio?: string
+  publicShelf?: boolean
 }
 
 interface AuthContextType {
@@ -19,6 +32,10 @@ interface AuthContextType {
   loginWithPassword: (email: string, password: string) => Promise<void>
   requestMagicLink: (email: string, name?: string) => Promise<{ message: string; magicLinkUrl?: string }>
   setPassword: (setupToken: string, password: string) => Promise<void>
+  updateProfile: (data: UpdateProfileInput) => Promise<User>
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>
+  requestPasswordReset: (email: string) => Promise<{ message: string; magicLinkUrl?: string }>
+  confirmPasswordReset: (token: string, newPassword: string) => Promise<void>
   logout: () => void
   loading: boolean
 }
@@ -161,6 +178,72 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  const updateProfile = async (data: UpdateProfileInput): Promise<User> => {
+    const authToken = token || (typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null)
+    const response = await fetch(`${API_BASE}/auth/profile`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+      },
+      body: JSON.stringify(data),
+    })
+    if (!response.ok) {
+      throw new Error(await extractErrorMessage(response, 'Não foi possível atualizar o perfil'))
+    }
+    const updated: User = await response.json()
+    setUser(updated)
+    return updated
+  }
+
+  const changePassword = async (currentPassword: string, newPassword: string): Promise<void> => {
+    const authToken = token || (typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null)
+    const response = await fetch(`${API_BASE}/auth/change-password`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+      },
+      body: JSON.stringify({ currentPassword, newPassword }),
+    })
+    if (!response.ok) {
+      throw new Error(await extractErrorMessage(response, 'Não foi possível alterar a senha'))
+    }
+    if (user && !user.hasPassword) {
+      setUser({ ...user, hasPassword: true })
+    }
+  }
+
+  const requestPasswordReset = async (email: string) => {
+    const response = await fetch(`${API_BASE}/auth/password-reset/request`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email }),
+    })
+    if (!response.ok) {
+      throw new Error(await extractErrorMessage(response, 'Não foi possível solicitar a redefinição de senha'))
+    }
+    return response.json()
+  }
+
+  const confirmPasswordReset = async (resetToken: string, newPassword: string) => {
+    setLoading(true)
+    try {
+      const response = await fetch(`${API_BASE}/auth/password-reset/confirm`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: resetToken, newPassword }),
+      })
+      if (!response.ok) {
+        throw new Error(await extractErrorMessage(response, 'Não foi possível redefinir a senha'))
+      }
+      const data = await response.json()
+      persistSession(data.token, data.user)
+    } finally {
+      setLoading(false)
+    }
+  }
+
   const logout = () => {
     if (mounted) {
       localStorage.removeItem('auth_token')
@@ -179,6 +262,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         loginWithPassword,
         requestMagicLink,
         setPassword,
+        updateProfile,
+        changePassword,
+        requestPasswordReset,
+        confirmPasswordReset,
         logout,
         loading,
       }}

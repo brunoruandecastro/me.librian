@@ -22,6 +22,7 @@ import io.github.brunoruandecastro.librian.config.SecurityUtils;
 import io.github.brunoruandecastro.librian.dto.book.BookCreateRequestDTO;
 import io.github.brunoruandecastro.librian.dto.book.BookCreateResponseDTO;
 import io.github.brunoruandecastro.librian.dto.book.BookImportResultDTO;
+import io.github.brunoruandecastro.librian.dto.book.BookReorderRequestDTO;
 import io.github.brunoruandecastro.librian.dto.common.PageResponseDTO;
 import io.github.brunoruandecastro.librian.enums.BookStatus;
 import io.github.brunoruandecastro.librian.service.BookService;
@@ -60,6 +61,12 @@ public class BookController {
         return ResponseEntity.ok(bookService.importBooksXlsx(file, SecurityUtils.currentUserId()));
     }
 
+    @PutMapping("/reorder")
+    public ResponseEntity<Void> reorderBooks(@Valid @RequestBody BookReorderRequestDTO request) {
+        bookService.reorderBooks(request, SecurityUtils.currentUserId());
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<BookCreateResponseDTO> getBookById(@PathVariable UUID id) {
         return ResponseEntity.ok(bookService.getBookById(id, SecurityUtils.currentUserId()));
@@ -83,8 +90,9 @@ public class BookController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "12") int size,
             @RequestParam(required = false) BookStatus status,
+            @RequestParam(required = false) UUID shelfId,
             @RequestParam(required = false) String q) {
         return ResponseEntity.ok(
-                bookService.getBooksPage(SecurityUtils.currentUserId(), page, size, status, q));
+                bookService.getBooksPage(SecurityUtils.currentUserId(), page, size, status, shelfId, q));
     }
 }

@@ -1,8 +1,8 @@
 "use client"
 
 import Link from "next/link"
+import LibrianBrand from "@/components/LibrianBrand"
 import {
-  BrandIcon,
   ShelfIcon,
   SearchIcon,
   AddBookIcon,
@@ -47,31 +47,10 @@ export default function AppHeader() {
   }
 
   return (
-    <header className="w-full px-4 sm:px-6 py-4 bg-surface/95 backdrop-blur-xl sticky top-0 z-50 shadow-sm relative">
-      <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-accent/30 to-transparent" />
-      <div className="max-w-7xl mx-auto flex items-center justify-between h-16">
+    <header className="w-full px-4 sm:px-6 py-3.5 bg-[var(--surface)]/95 backdrop-blur-md sticky top-0 z-50 border-b border-[var(--border)]">
+      <div className="max-w-7xl mx-auto flex items-center justify-between h-14">
         <div className="flex items-center gap-6">
-          <div className="flex items-center gap-4">
-            <Link
-              href="/"
-              className="w-12 h-12 bg-gradient-to-br from-accent via-accent-dark to-accent rounded-2xl flex items-center justify-center shadow-lg hover:shadow-xl hover:scale-105 transition-all duration-300 group"
-              aria-label="Librian"
-            >
-              <BrandIcon className="w-6 h-6 text-[#1a1208] group-hover:rotate-6 transition-transform duration-300" strokeWidth={2.25} />
-            </Link>
-
-            <Link href="/" className="group flex flex-col leading-none">
-              <span
-                className="text-2xl font-semibold tracking-tight text-text-primary group-hover:text-accent transition-colors"
-                style={{ fontFamily: 'var(--font-serif)' }}
-              >
-                Librian
-              </span>
-              <span className="text-[10px] uppercase tracking-[0.22em] text-text-muted mt-1">
-                biblioteca pessoal
-              </span>
-            </Link>
-          </div>
+          <LibrianBrand href="/" showSubtitle />
 
           {user && (
             <nav className="hidden lg:flex items-center space-x-2">

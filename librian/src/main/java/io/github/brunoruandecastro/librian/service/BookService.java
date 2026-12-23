@@ -20,6 +20,7 @@ import io.github.brunoruandecastro.librian.adapter.BookXlsxAdapter;
 import io.github.brunoruandecastro.librian.dto.book.BookCreateRequestDTO;
 import io.github.brunoruandecastro.librian.dto.book.BookCreateResponseDTO;
 import io.github.brunoruandecastro.librian.dto.book.BookImportResultDTO;
+import io.github.brunoruandecastro.librian.dto.book.BookReorderRequestDTO;
 import io.github.brunoruandecastro.librian.dto.common.PageResponseDTO;
 import io.github.brunoruandecastro.librian.entity.Book;
 import io.github.brunoruandecastro.librian.entity.User;
@@ -100,14 +101,56 @@ public class BookService {
             int page,
             int size,
             BookStatus status,
+            UUID shelfId,
             String q) {
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), 50);
         String query = q != null && !q.isBlank() ? q.trim() : null;
 
-        Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "updatedAt"));
-        Page<Book> result = bookRepository.searchByUser(userId, status, query, pageable);
+        Pageable pageable = PageRequest.of(
+                safePage,
+                safeSize,
+                Sort.by(
+                        Sort.Order.asc("shelfRow").nullsLast(),
+                        Sort.Order.asc("shelfPosition").nullsLast(),
+                        Sort.Order.desc("updatedAt")));
+        Page<Book> result = bookRepository.searchByUser(userId, status, shelfId, query, pageable);
         return PageResponseDTO.from(result.map(bookMapper::toResponse));
+    }
+
+    @Transactional
+    public void reorderBooks(BookReorderRequestDTO request, UUID userId) {
+        List<BookReorderRequestDTO.Placement> placements = new ArrayList<>();
+        if (request != null && request.getPlacements() != null && !request.getPlacements().isEmpty()) {
+            placements.addAll(request.getPlacements());
+        } else if (request != null && request.getBookIds() != null && !request.getBookIds().isEmpty()) {
+            for (int i = 0; i < request.getBookIds().size(); i++) {
+                placements.add(new BookReorderRequestDTO.Placement(request.getBookIds().get(i), 0, i));
+            }
+        }
+
+        if (placements.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Lista de livros para reordenar é obrigatória");
+        }
+
+        List<UUID> ids = placements.stream()
+                .map(BookReorderRequestDTO.Placement::getBookId)
+                .toList();
+        List<Book> books = bookRepository.findAllById(ids);
+        java.util.Map<UUID, Book> byId = new java.util.HashMap<>();
+        for (Book book : books) {
+            assertOwnership(book, userId);
+            byId.put(book.getId(), book);
+        }
+
+        for (BookReorderRequestDTO.Placement placement : placements) {
+            Book book = byId.get(placement.getBookId());
+            if (book != null) {
+                book.setShelfRow(placement.getShelfRow());
+                book.setShelfPosition(placement.getShelfPosition());
+            }
+        }
+        bookRepository.saveAll(byId.values());
     }
 
     @Transactional(readOnly = true)
