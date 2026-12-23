@@ -322,14 +322,8 @@ body {
 .text-accent { color: var(--accent); }
 .text-white { color: #fff; }
 
-.border-border-subtle {
-  border-color: var(--border-subtle) !important;
-  border-width: 1px !important;
-}
-
 .border-ultra-subtle {
-  border-color: var(--border-subtle);
-  border-width: 1px;
+  border: 1px solid var(--border-subtle);
 }
 
 .shadow-card {
@@ -400,18 +394,18 @@ select.field-input {
 }
 
 /* Defaults para inputs sem .field-input (header search, forms antigos) */
-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
-textarea,
-select {
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.paper-sheet),
+textarea:not(.paper-sheet),
+select:not(.paper-sheet) {
   border-color: var(--border-strong) !important;
   border-width: 1.5px !important;
   background-color: var(--surface-input);
   color: var(--text-primary);
 }
 
-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus,
-textarea:focus,
-select:focus {
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.paper-sheet):focus,
+textarea:not(.paper-sheet):focus,
+select:not(.paper-sheet):focus {
   border-color: var(--accent) !important;
   outline: none;
   box-shadow: 0 0 0 3px var(--accent-muted);
