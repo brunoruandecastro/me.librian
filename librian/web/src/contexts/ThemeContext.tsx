@@ -10,8 +10,9 @@ const ThemeContext = createContext<ThemeContextType | undefined>(undefined)
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
-    // Sempre definir o tema escuro
     document.documentElement.setAttribute('data-theme', 'dark')
+    document.documentElement.classList.remove('theme-paper')
+    document.body?.classList.remove('theme-paper')
   }, [])
 
   return (
@@ -27,4 +28,4 @@ export function useTheme() {
     throw new Error('useTheme must be used within a ThemeProvider')
   }
   return context
-} 
+}

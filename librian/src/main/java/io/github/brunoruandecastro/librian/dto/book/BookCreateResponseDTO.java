@@ -18,6 +18,10 @@ public class BookCreateResponseDTO {
     private Integer year;
     private String description;
     private String coverUrl;
+    private String spineColor;
+    private String bindingMaterial;
+    private Integer shelfRow;
+    private Integer shelfPosition;
     private String status;
     private Integer rating;
     private Integer pages;

@@ -3,9 +3,14 @@ package io.github.brunoruandecastro.librian.service;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.Date;
 import java.util.HexFormat;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 import org.slf4j.Logger;
@@ -22,11 +27,15 @@ import org.springframework.web.util.UriComponentsBuilder;
 import io.github.brunoruandecastro.librian.config.JwtService;
 import io.github.brunoruandecastro.librian.dto.auth.AuthProfileResponseDTO;
 import io.github.brunoruandecastro.librian.dto.auth.AuthTokenResponseDTO;
+import io.github.brunoruandecastro.librian.dto.auth.ChangePasswordRequestDTO;
 import io.github.brunoruandecastro.librian.dto.auth.MagicLinkRequestDTO;
 import io.github.brunoruandecastro.librian.dto.auth.MagicLinkResponseDTO;
 import io.github.brunoruandecastro.librian.dto.auth.MagicLinkVerifyResponseDTO;
 import io.github.brunoruandecastro.librian.dto.auth.PasswordLoginRequestDTO;
+import io.github.brunoruandecastro.librian.dto.auth.PasswordResetConfirmRequestDTO;
+import io.github.brunoruandecastro.librian.dto.auth.PasswordResetRequestDTO;
 import io.github.brunoruandecastro.librian.dto.auth.SetPasswordRequestDTO;
+import io.github.brunoruandecastro.librian.dto.auth.UpdateProfileRequestDTO;
 import io.github.brunoruandecastro.librian.entity.MagicLinkToken;
 import io.github.brunoruandecastro.librian.entity.User;
 import io.github.brunoruandecastro.librian.repository.MagicLinkTokenRepository;
@@ -36,6 +45,13 @@ import io.github.brunoruandecastro.librian.repository.UserRepository;
 public class AuthService {
 
     private static final Logger log = LoggerFactory.getLogger(AuthService.class);
+    static final long HANDLE_COOLDOWN_DAYS = 14L;
+    private static final Set<String> RESERVED_HANDLES = Set.of(
+            "admin", "administrator", "api", "auth", "book", "books", "config",
+            "help", "home", "librian", "login", "logout", "me", "privacy",
+            "profile", "public", "register", "root", "search", "settings",
+            "shelf", "shelves", "signup", "support", "system", "terms", "u",
+            "user", "users");
 
     private final UserRepository userRepository;
     private final MagicLinkTokenRepository magicLinkTokenRepository;
@@ -199,6 +215,145 @@ public class AuthService {
         return toProfile(user);
     }
 
+    @Transactional
+    public AuthProfileResponseDTO updateProfile(UUID userId, UpdateProfileRequestDTO request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+        user.setName(request.getName().trim());
+        user.setPicture(blankToNull(request.getPicture()));
+        user.setBio(blankToNull(request.getBio()));
+
+        String currentHandle = user.getHandle();
+        String normalizedHandle = normalizeHandle(request.getHandle());
+        boolean handleChanged = !Objects.equals(
+                currentHandle != null ? currentHandle.toLowerCase() : null,
+                normalizedHandle);
+
+        if (handleChanged) {
+            Date now = new Date();
+            if (normalizedHandle != null) {
+                if (RESERVED_HANDLES.contains(normalizedHandle)) {
+                    throw new ResponseStatusException(
+                            HttpStatus.BAD_REQUEST,
+                            "Este handle é reservado pelo sistema");
+                }
+                if (userRepository.existsByHandleIgnoreCaseAndIdNot(normalizedHandle, userId)
+                        || userRepository.existsByPreviousHandleIgnoreCaseAndPreviousHandleReservedUntilAfterAndIdNot(
+                                normalizedHandle, now, userId)) {
+                    throw new ResponseStatusException(
+                            HttpStatus.CONFLICT,
+                            "Este handle já está em uso ou temporariamente reservado");
+                }
+            }
+
+            if (currentHandle != null) {
+                boolean isRevertingToReservedPrevious = normalizedHandle != null
+                        && user.getPreviousHandle() != null
+                        && normalizedHandle.equalsIgnoreCase(user.getPreviousHandle())
+                        && user.getPreviousHandleReservedUntil() != null
+                        && user.getPreviousHandleReservedUntil().after(now);
+
+                if (!isRevertingToReservedPrevious && user.getHandleChangedAt() != null) {
+                    Instant availableAt = user.getHandleChangedAt().toInstant()
+                            .plus(Duration.ofDays(HANDLE_COOLDOWN_DAYS));
+                    if (availableAt.isAfter(now.toInstant())) {
+                        String formattedDate = availableAt.atZone(ZoneOffset.UTC)
+                                .toLocalDate()
+                                .format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+                        throw new ResponseStatusException(
+                                HttpStatus.TOO_MANY_REQUESTS,
+                                "Você só pode alterar seu handle novamente a partir de " + formattedDate);
+                    }
+                }
+
+                user.setPreviousHandle(currentHandle);
+                user.setPreviousHandleReservedUntil(
+                        Date.from(now.toInstant().plus(Duration.ofDays(HANDLE_COOLDOWN_DAYS))));
+                user.setHandleChangedAt(now);
+            }
+
+            user.setHandle(normalizedHandle);
+        }
+
+        boolean wantsPublic = request.getPublicShelf() != null ? request.getPublicShelf() : user.isPublicShelf();
+        if (wantsPublic && user.getHandle() == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Defina um handle antes de tornar sua estante pública");
+        }
+        user.setPublicShelf(wantsPublic);
+
+        return toProfile(userRepository.save(user));
+    }
+
+    @Transactional
+    public void changePassword(UUID userId, ChangePasswordRequestDTO request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+        if (user.hasPassword()) {
+            if (request.getCurrentPassword() == null
+                    || !passwordEncoder.matches(request.getCurrentPassword(), user.getPasswordHash())) {
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Senha atual incorreta");
+            }
+        }
+
+        user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        userRepository.save(user);
+    }
+
+    @Transactional
+    public MagicLinkResponseDTO requestPasswordReset(PasswordResetRequestDTO request) {
+        String email = request.getEmail().trim().toLowerCase();
+        String neutralMessage = "Se o email existir, enviamos um link para redefinir sua senha.";
+
+        User user = userRepository.findByEmail(email).orElse(null);
+        if (user == null) {
+            return new MagicLinkResponseDTO(neutralMessage, null);
+        }
+
+        String rawToken = generateRawToken();
+        MagicLinkToken token = new MagicLinkToken();
+        token.setUser(user);
+        token.setTokenHash(hashToken(rawToken));
+        token.setExpiresAt(Date.from(Instant.now().plusSeconds(magicLinkExpirationMinutes * 60)));
+        magicLinkTokenRepository.save(token);
+
+        String resetUrl = UriComponentsBuilder
+                .fromUriString(frontendUrl)
+                .path("/auth/reset-password")
+                .queryParam("token", rawToken)
+                .build()
+                .toUriString();
+
+        magicLinkMailService.sendPasswordReset(email, resetUrl);
+
+        return new MagicLinkResponseDTO(
+                neutralMessage,
+                magicLinkMailService.isExposeInResponse() ? resetUrl : null);
+    }
+
+    @Transactional
+    public AuthTokenResponseDTO confirmPasswordReset(PasswordResetConfirmRequestDTO request) {
+        MagicLinkToken token = magicLinkTokenRepository.findByTokenHash(hashToken(request.getToken()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Link de redefinição inválido"));
+
+        if (token.isUsed() || token.isExpired()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Link expirado ou já utilizado");
+        }
+
+        User user = token.getUser();
+        user.setEmailVerified(true);
+        user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        token.setUsedAt(new Date());
+        userRepository.save(user);
+        magicLinkTokenRepository.save(token);
+
+        String jwt = jwtService.generateToken(user.getId(), user.getEmail());
+        return new AuthTokenResponseDTO(jwt, toProfile(user));
+    }
+
     @Scheduled(fixedDelayString = "${librian.magic-link.cleanup-interval-ms:3600000}")
     @Transactional
     public void purgeExpiredMagicLinks() {
@@ -209,13 +364,44 @@ public class AuthService {
     }
 
     private AuthProfileResponseDTO toProfile(User user) {
+        Date now = new Date();
+        Date handleChangeAvailableAt = null;
+        if (user.getHandleChangedAt() != null) {
+            Instant available = user.getHandleChangedAt().toInstant()
+                    .plus(Duration.ofDays(HANDLE_COOLDOWN_DAYS));
+            if (available.isAfter(now.toInstant())) {
+                handleChangeAvailableAt = Date.from(available);
+            }
+        }
+        String reservedPreviousHandle = user.getPreviousHandle() != null
+                && user.getPreviousHandleReservedUntil() != null
+                && user.getPreviousHandleReservedUntil().after(now)
+                        ? user.getPreviousHandle()
+                        : null;
+
         return new AuthProfileResponseDTO(
                 user.getId(),
                 user.getEmail(),
                 user.getName(),
                 user.getPicture(),
                 user.isEmailVerified(),
-                user.hasPassword());
+                user.hasPassword(),
+                user.getHandle(),
+                user.getBio(),
+                user.isPublicShelf(),
+                handleChangeAvailableAt,
+                reservedPreviousHandle);
+    }
+
+    private static String normalizeHandle(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        return raw.trim().toLowerCase();
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     private String generateRawToken() {

@@ -6,10 +6,10 @@ import { FormEvent, useEffect, useState } from 'react'
 import { BrandIcon, MagicLinkIcon, LoginIcon } from '@/lib/icons'
 import Link from 'next/link'
 
-type Mode = 'magic' | 'password'
+type Mode = 'magic' | 'password' | 'reset'
 
 export default function LoginPage() {
-  const { user, loading, loginWithPassword, requestMagicLink } = useAuth()
+  const { user, loading, loginWithPassword, requestMagicLink, requestPasswordReset } = useAuth()
   const router = useRouter()
   const [mode, setMode] = useState<Mode>('magic')
   const [name, setName] = useState('')
@@ -52,8 +52,31 @@ export default function LoginPage() {
     try {
       await loginWithPassword(email, password)
       router.push('/')
-    } catch {
-      setError('Login inválido. Confirme o email pelo magic link e use a senha cadastrada.')
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Login inválido. Confirme o email pelo magic link e use a senha cadastrada.',
+      )
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handlePasswordResetRequest = async (e: FormEvent) => {
+    e.preventDefault()
+    setError(null)
+    setInfo(null)
+    setDevLink(null)
+    setSubmitting(true)
+    try {
+      const result = await requestPasswordReset(email)
+      setInfo(result.message)
+      if (result.magicLinkUrl) {
+        setDevLink(result.magicLinkUrl)
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível enviar o link de redefinição.')
     } finally {
       setSubmitting(false)
     }
@@ -144,6 +167,49 @@ export default function LoginPage() {
               {submitting ? 'Enviando...' : 'Enviar magic link'}
             </button>
           </form>
+        ) : mode === 'reset' ? (
+          <form onSubmit={handlePasswordResetRequest} className="space-y-4">
+            <p className="auth-hint">
+              Informe seu email para receber um link de redefinição de senha.
+            </p>
+            <div>
+              <label className="field-label" htmlFor="reset-email">Email</label>
+              <input
+                id="reset-email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="voce@email.com"
+                required
+                className="field-input"
+                autoComplete="email"
+              />
+            </div>
+            {error && <p className="text-sm text-[var(--danger)]">{error}</p>}
+            {info && <p className="text-sm text-[var(--success)]">{info}</p>}
+            {devLink && (
+              <p className="text-xs text-text-muted break-all">
+                Dev:{' '}
+                <Link href={devLink} className="text-accent underline underline-offset-2">
+                  abrir link de redefinição
+                </Link>
+              </p>
+            )}
+            <button type="submit" disabled={submitting} className="btn-primary">
+              {submitting ? 'Enviando...' : 'Enviar link de redefinição'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setError(null)
+                setInfo(null)
+                setMode('password')
+              }}
+              className="w-full text-center text-sm text-[var(--text-secondary)] hover:text-[var(--accent)]"
+            >
+              Voltar para login com senha
+            </button>
+          </form>
         ) : (
           <form onSubmit={handlePasswordLogin} className="space-y-4">
             <p className="auth-hint">
@@ -180,6 +246,17 @@ export default function LoginPage() {
             <button type="submit" disabled={submitting} className="btn-primary">
               <LoginIcon className="w-4 h-4" />
               {submitting ? 'Entrando...' : 'Entrar'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setError(null)
+                setInfo(null)
+                setMode('reset')
+              }}
+              className="w-full text-center text-sm text-[var(--text-secondary)] hover:text-[var(--accent)]"
+            >
+              Esqueci minha senha
             </button>
           </form>
         )}

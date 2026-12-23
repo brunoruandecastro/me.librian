@@ -45,6 +45,18 @@ public class BookCreateRequestDTO {
     )
     private String coverUrl;
 
+    @Pattern(
+        regexp = "^$|^#[0-9a-fA-F]{6}$",
+        message = "Spine color must be a valid hex color (e.g. #74382c)"
+    )
+    private String spineColor;
+
+    @Pattern(
+        regexp = "^$|^(linen|leather|paper|cloth)$",
+        message = "Binding material must be linen, leather, paper, or cloth"
+    )
+    private String bindingMaterial;
+
     private BookStatus status;
 
     @Min(1)

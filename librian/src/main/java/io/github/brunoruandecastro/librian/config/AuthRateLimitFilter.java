@@ -8,6 +8,7 @@ import java.util.Deque;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -35,6 +36,7 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
     private final Clock clock;
     private final Map<String, Deque<Long>> requestLog = new ConcurrentHashMap<>();
 
+    @Autowired
     public AuthRateLimitFilter(
             @Value("${librian.rate-limit.magic-link-max-requests:5}") int magicLinkMaxRequests,
             @Value("${librian.rate-limit.login-max-requests:10}") int loginMaxRequests,
@@ -86,7 +88,7 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
     }
 
     private Integer resolveLimit(String path) {
-        if ("/auth/magic-link".equals(path)) {
+        if ("/auth/magic-link".equals(path) || "/auth/password-reset/request".equals(path)) {
             return magicLinkMaxRequests;
         }
         if ("/auth/login".equals(path)) {

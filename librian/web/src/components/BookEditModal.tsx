@@ -2,7 +2,13 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { CloseIcon, RatingIcon } from '@/lib/icons'
-import { BOOK_STATUS_OPTIONS } from '@/lib/bookStatus'
+import {
+  BINDING_MATERIAL_OPTIONS,
+  BindingMaterial,
+  BOOK_STATUS_OPTIONS,
+  BOOKBINDING_SWATCHES,
+  spineAppearance,
+} from '@/lib/bookStatus'
 import { ApiBookStatus, Book, bookService, CreateBookData } from '@/services/bookService'
 
 export type BookEditFocusField =
@@ -38,6 +44,8 @@ type FormState = {
   pages: string
   description: string
   coverUrl: string
+  spineColor: string
+  bindingMaterial: '' | BindingMaterial
   status: ApiBookStatus
   rating: number
   notes: string
@@ -56,6 +64,8 @@ function toForm(book: Book): FormState {
     pages: book.pages != null ? String(book.pages) : '',
     description: book.description || '',
     coverUrl: book.coverUrl || '',
+    spineColor: book.spineColor || '',
+    bindingMaterial: book.bindingMaterial || '',
     status: book.status,
     rating: book.rating || 0,
     notes: book.notes || '',
@@ -127,6 +137,8 @@ export default function BookEditModal({ book, onClose, onSaved, focusField = 'ti
       pages: form.pages ? Number(form.pages) : undefined,
       description: form.description.trim() || undefined,
       coverUrl: form.coverUrl.trim() || undefined,
+      spineColor: form.spineColor.trim() || undefined,
+      bindingMaterial: form.bindingMaterial || undefined,
       status: form.status,
       rating: form.rating > 0 ? form.rating : undefined,
       notes: form.notes.trim() || undefined,
@@ -288,6 +300,88 @@ export default function BookEditModal({ book, onClose, onSaved, focusField = 'ti
                   placeholder="https://..."
                 />
               </Field>
+            </div>
+
+            {/* Personalização da encadernação física na estante */}
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--background-elevated)] p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium text-[var(--text-primary)]">
+                  Encadernação na estante
+                </span>
+                {(form.spineColor || form.bindingMaterial) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setField('spineColor', '')
+                      setField('bindingMaterial', '')
+                    }}
+                    className="text-xs text-[var(--text-muted)] underline underline-offset-2 hover:text-[var(--accent)]"
+                  >
+                    Usar automático
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {BOOKBINDING_SWATCHES.map((swatch) => {
+                  const active = form.spineColor.toLowerCase() === swatch.bg.toLowerCase()
+                  return (
+                    <button
+                      key={swatch.bg}
+                      type="button"
+                      title={swatch.label}
+                      onClick={() => setField('spineColor', active ? '' : swatch.bg)}
+                      className={`h-7 w-7 rounded-md border transition cursor-pointer ${
+                        active ? 'scale-110 ring-2 ring-[var(--accent)] ring-offset-2 ring-offset-[var(--surface)]' : 'border-black/30'
+                      }`}
+                      style={{ backgroundColor: swatch.bg }}
+                    />
+                  )
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {BINDING_MATERIAL_OPTIONS.map((mat) => {
+                  const active = form.bindingMaterial === mat.value
+                  return (
+                    <button
+                      key={mat.value}
+                      type="button"
+                      onClick={() => setField('bindingMaterial', active ? '' : mat.value)}
+                      className={`rounded-lg px-2.5 py-1.5 text-xs font-mono transition cursor-pointer ${
+                        active
+                          ? 'bg-[var(--accent)] font-semibold text-[#1a1208]'
+                          : 'border border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--accent)]/50'
+                      }`}
+                    >
+                      {mat.label}
+                    </button>
+                  )
+                })}
+              </div>
+
+              {/* Preview da lombada */}
+              {(() => {
+                const preview = spineAppearance(
+                  `${form.title || book.title}-${form.author || book.author}`,
+                  form.pages ? Number(form.pages) : book.pages,
+                  form.spineColor || undefined,
+                  form.bindingMaterial || undefined,
+                )
+                return (
+                  <div className="pt-1 flex items-center gap-3">
+                    <div
+                      className={`binding-${preview.material} flex h-9 flex-1 items-center justify-between rounded border border-black/35 px-3`}
+                      style={{ backgroundColor: preview.bg, color: preview.fg }}
+                    >
+                      <span className="truncate text-xs font-semibold" style={{ fontFamily: 'var(--font-serif)' }}>
+                        {form.title || book.title}
+                      </span>
+                      <span className="text-[10px] font-mono opacity-80">{form.year || book.year || ''}</span>
+                    </div>
+                  </div>
+                )
+              })()}
             </div>
 
             <Field label="Avaliação">

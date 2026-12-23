@@ -69,6 +69,18 @@ public class Book {
     @Column(name = "cover_url")
     private String coverUrl;
 
+    @Column(name = "spine_color", length = 16)
+    private String spineColor;
+
+    @Column(name = "binding_material", length = 24)
+    private String bindingMaterial;
+
+    @Column(name = "shelf_row")
+    private Integer shelfRow;
+
+    @Column(name = "shelf_position")
+    private Integer shelfPosition;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)
     private User user;

@@ -55,6 +55,8 @@ public class SecurityConfig {
                         .requestMatchers(new AntPathRequestMatcher("/auth/magic-link/**")).permitAll()
                         .requestMatchers(new AntPathRequestMatcher("/auth/set-password")).permitAll()
                         .requestMatchers(new AntPathRequestMatcher("/auth/login")).permitAll()
+                        .requestMatchers(new AntPathRequestMatcher("/auth/password-reset/**")).permitAll()
+                        .requestMatchers(new AntPathRequestMatcher("/public/**", HttpMethod.GET.name())).permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(authRateLimitFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
