@@ -3,47 +3,15 @@ package io.github.brunoruandecastro.librian.repository;
 import java.util.List;
 import java.util.UUID;
 
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import io.github.brunoruandecastro.librian.entity.Book;
-import io.github.brunoruandecastro.librian.enums.BookStatus;
 
-public interface BookRepository extends JpaRepository<Book, UUID> {
+public interface BookRepository extends JpaRepository<Book, UUID>, JpaSpecificationExecutor<Book> {
     List<Book> findByUserId(UUID userId);
-
-    long countByUserId(UUID userId);
-
-    long countByUserIdAndStatus(UUID userId, BookStatus status);
-
-    @Query("""
-            select b from Book b
-            where b.user.id = :userId
-              and (:status is null or b.status = :status)
-              and (
-                   :shelfId is null
-                   or exists (
-                       select s.id from Shelf s join s.books sb
-                       where s.id = :shelfId and s.user.id = :userId and sb.id = b.id
-                   )
-              )
-              and (
-                   :q is null or :q = ''
-                   or lower(b.title) like lower(concat('%', cast(:q as string), '%'))
-                   or lower(b.author) like lower(concat('%', cast(:q as string), '%'))
-                   or lower(coalesce(b.publisher, '')) like lower(concat('%', cast(:q as string), '%'))
-                   or lower(coalesce(b.isbn, '')) like lower(concat('%', cast(:q as string), '%'))
-              )
-            """)
-    Page<Book> searchByUser(
-            @Param("userId") UUID userId,
-            @Param("status") BookStatus status,
-            @Param("shelfId") UUID shelfId,
-            @Param("q") String q,
-            Pageable pageable);
 
     @Query("""
             select
