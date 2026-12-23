@@ -6,6 +6,7 @@ import { use, useEffect, useState } from "react"
 import Layout from "@/components/Layout"
 import ProtectedRoute from "@/components/ProtectedRoute"
 import BookEditModal from "@/components/BookEditModal"
+import TypographicCover from "@/components/TypographicCover"
 import type { BookEditFocusField } from "@/components/BookEditModal"
 import {
   CloseIcon,
@@ -13,7 +14,6 @@ import {
   DeleteIcon,
   DuplicateIcon,
   EditIcon,
-  ImageIcon,
   PublisherIcon,
   RatingIcon,
   ReadIcon,
@@ -36,10 +36,62 @@ type Props = {
 }
 
 const statusConfig = {
-  read: { label: 'Lido', icon: ReadIcon, color: 'text-success', bgColor: 'bg-success-light', borderColor: 'border-success/20' },
-  reading: { label: 'Lendo', icon: ReadingIcon, color: 'text-info', bgColor: 'bg-info-light', borderColor: 'border-info/20' },
-  unread: { label: 'Não lido', icon: UnreadIcon, color: 'text-text-secondary', bgColor: 'bg-surface-secondary', borderColor: 'border-border' },
-  wishlist: { label: 'Lista de desejos', icon: WishlistIcon, color: 'text-pink-500', bgColor: 'bg-pink-50', borderColor: 'border-pink-200' },
+  read: {
+    label: 'Lido',
+    icon: ReadIcon,
+    badgeClass: 'bg-wood-surface text-text-primary border-border',
+  },
+  reading: {
+    label: 'Lendo',
+    icon: ReadingIcon,
+    badgeClass: 'bg-brass text-brass-ink border-brass',
+  },
+  unread: {
+    label: 'Na estante',
+    icon: UnreadIcon,
+    badgeClass: 'bg-wood-input text-text-secondary border-border',
+  },
+  wishlist: {
+    label: 'Lista de desejos',
+    icon: WishlistIcon,
+    badgeClass: 'bg-wood-surface text-text-secondary border-border',
+  },
+}
+
+function extractDominantColor(url: string, fallbackHex: string): Promise<string> {
+  return new Promise((resolve) => {
+    const img = new window.Image()
+    img.crossOrigin = 'anonymous'
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas')
+        canvas.width = 16
+        canvas.height = 24
+        const ctx = canvas.getContext('2d')
+        if (!ctx) return resolve(fallbackHex)
+        ctx.drawImage(img, 0, 0, 16, 24)
+        const { data } = ctx.getImageData(0, 0, 16, 24)
+        let r = 0
+        let g = 0
+        let b = 0
+        let count = 0
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i + 3] < 128) continue
+          r += data[i]
+          g += data[i + 1]
+          b += data[i + 2]
+          count++
+        }
+        if (count === 0) return resolve(fallbackHex)
+        const toHex = (n: number) => Math.round(n / count).toString(16).padStart(2, '0')
+        resolve(`#${toHex(r)}${toHex(g)}${toHex(b)}`)
+      } catch {
+        resolve(fallbackHex)
+      }
+    }
+    img.onerror = () => resolve(fallbackHex)
+    img.src = url
+  })
 }
 
 export default function BookDetailPage({ params }: Props) {
@@ -52,9 +104,29 @@ export default function BookDetailPage({ params }: Props) {
   const [editFocus, setEditFocus] = useState<BookEditFocusField | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [flipped3d, setFlipped3d] = useState(false)
+  const [tintColor, setTintColor] = useState<string | null>(null)
   const [dialog, setDialog] = useState<{ title: string; message: string } | null>(null)
 
   const openEdit = (field: BookEditFocusField = 'title') => setEditFocus(field)
+
+  useEffect(() => {
+    if (!book) return
+    const fallback = spineAppearance(
+      `${book.title}-${book.author}`,
+      book.pages,
+      book.spineColor,
+      book.bindingMaterial,
+    ).bg
+    setTintColor(fallback)
+    if (!book.coverUrl) return
+    let active = true
+    void extractDominantColor(book.coverUrl, fallback).then((hex) => {
+      if (active) setTintColor(hex)
+    })
+    return () => {
+      active = false
+    }
+  }, [book])
 
   useEffect(() => {
     const load = async () => {
@@ -164,24 +236,35 @@ export default function BookDetailPage({ params }: Props) {
   return (
     <ProtectedRoute>
       <Layout>
-        <div className="mx-auto max-w-5xl px-4 py-8 md:py-10">
-          <nav className="mb-8">
-            <Link
-              href="/shelf"
-              className="inline-flex items-center gap-1 text-sm text-[var(--text-secondary)] transition hover:text-[var(--accent-light)]"
-            >
-              ← Voltar para a estante
-            </Link>
-          </nav>
+        <div className="relative overflow-hidden rounded-3xl">
+          {tintColor && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-[420px] opacity-35 transition-colors duration-500 ease-librian"
+              style={{
+                background: `radial-gradient(ellipse 80% 70% at 22% 15%, ${tintColor}, transparent 72%)`,
+              }}
+            />
+          )}
+
+          <div className="relative mx-auto max-w-5xl px-4 py-8 md:py-10">
+            <nav className="mb-8">
+              <Link
+                href="/shelf"
+                className="inline-flex min-h-[44px] items-center gap-1.5 font-mono text-xs uppercase tracking-[0.14em] text-text-secondary transition hover:text-brass-light"
+              >
+                ← Voltar para a estante
+              </Link>
+            </nav>
 
           {loading && (
             <div className="flex justify-center py-24">
-              <div className="h-10 w-10 animate-spin rounded-full border-b-2 border-[var(--accent)]" />
+              <div className="h-10 w-10 animate-spin rounded-full border-b-2 border-brass" />
             </div>
           )}
 
           {error && (
-            <div className="rounded-xl border border-[var(--danger)]/30 bg-[var(--danger-light)] p-4 text-[var(--danger)]">
+            <div className="rounded-xl border border-danger/30 bg-danger-light p-4 text-danger">
               {error}
             </div>
           )}
@@ -208,7 +291,7 @@ export default function BookDetailPage({ params }: Props) {
                             title="Clique para virar o volume (frente / contracapa)"
                           >
                             {/* Frente */}
-                            <div className="book-3d-face book-3d-front overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-secondary)] shadow-[0_20px_50px_-28px_rgba(0,0,0,0.65)]">
+                            <div className="book-3d-face book-3d-front overflow-hidden rounded-2xl border border-border bg-wood-elevated shadow-[0_20px_50px_-28px_rgba(0,0,0,0.75)]">
                               {book.coverUrl ? (
                                 // eslint-disable-next-line @next/next/no-img-element
                                 <img
@@ -217,35 +300,28 @@ export default function BookDetailPage({ params }: Props) {
                                   className="h-full w-full object-cover"
                                 />
                               ) : (
-                                <div
-                                  className={`binding-${look.material} flex h-full flex-col justify-between p-6 text-left`}
-                                  style={{ backgroundColor: look.bg, color: look.fg }}
-                                >
-                                  <span className="h-[2px] w-full opacity-65" style={{ backgroundColor: look.foil }} />
-                                  <div>
-                                    <p className="text-xl font-semibold leading-snug" style={{ fontFamily: 'var(--font-serif)' }}>
-                                      {book.title}
-                                    </p>
-                                    <p className="mt-2 text-xs opacity-80">{book.author}</p>
-                                  </div>
-                                  <div className="flex items-center justify-between text-[10px] font-mono opacity-75">
-                                    <span>{book.year || 'LIBR/AN'}</span>
-                                    {book.pages ? <span>{book.pages}p</span> : null}
-                                  </div>
-                                </div>
+                                <TypographicCover
+                                  title={book.title}
+                                  author={book.author}
+                                  year={book.year}
+                                  pages={book.pages}
+                                  spineColor={book.spineColor}
+                                  bindingMaterial={book.bindingMaterial}
+                                  size="lg"
+                                />
                               )}
                             </div>
 
                             {/* Contracapa */}
                             <div
-                              className={`book-3d-face book-3d-back binding-${look.material} flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-[var(--accent)]/50 p-6`}
+                              className={`book-3d-face book-3d-back binding-${look.material} flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-brass/50 p-6`}
                               style={{ backgroundColor: look.bg, color: look.fg }}
                             >
                               <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-[0.16em] opacity-80">
                                 <span>Contracapa</span>
                                 <span>LIBR/AN</span>
                               </div>
-                              <p className="line-clamp-8 text-xs leading-relaxed opacity-95">
+                              <p className="line-clamp-8 font-serif italic text-xs leading-relaxed opacity-95">
                                 {book.description || book.notes || `Volume físico de ${book.title}, por ${book.author}.`}
                               </p>
                               <div className="border-t border-current/20 pt-3 flex items-center justify-between text-[10px] font-mono opacity-80">
@@ -262,7 +338,7 @@ export default function BookDetailPage({ params }: Props) {
                               e.stopPropagation()
                               openEdit('coverUrl')
                             }}
-                            className="absolute right-3 top-3 z-20 inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-black/55 text-white shadow-lg backdrop-blur-sm transition hover:bg-[var(--accent)] hover:text-[#1a1208] hover:border-[var(--accent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:opacity-50"
+                            className="absolute right-3 top-3 z-20 inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-black/60 text-white shadow-lg backdrop-blur-sm transition hover:bg-brass hover:text-brass-ink hover:border-brass disabled:opacity-50 cursor-pointer"
                             title="Editar capa e encadernação"
                             aria-label="Editar capa e encadernação"
                           >
@@ -273,9 +349,9 @@ export default function BookDetailPage({ params }: Props) {
                         <button
                           type="button"
                           onClick={() => setFlipped3d((prev) => !prev)}
-                          className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-mono text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
+                          className="min-h-[44px] w-full rounded-xl border border-border bg-wood-surface px-3 py-2 text-xs font-mono text-text-secondary transition hover:border-brass hover:text-brass-light cursor-pointer"
                         >
-                          {flipped3d ? '↻ Ver capa frontal' : '↻ Virar livro (3D)'}
+                          {flipped3d ? '↻ Ver capa frontal' : '↻ Virar volume (3D)'}
                         </button>
                       </>
                     )
@@ -285,7 +361,7 @@ export default function BookDetailPage({ params }: Props) {
                 <div className="min-w-0 space-y-7">
                   <div>
                     <div
-                      className={`mb-4 inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium ${status.bgColor} ${status.color} ${status.borderColor}`}
+                      className={`mb-4 inline-flex items-center gap-2 rounded-full border px-3 py-1 font-mono text-xs font-medium ${status.badgeClass}`}
                     >
                       <StatusIcon className="h-3.5 w-3.5" />
                       {status.label}
@@ -294,19 +370,16 @@ export default function BookDetailPage({ params }: Props) {
                     <button
                       type="button"
                       onClick={() => openEdit('title')}
-                      className="mb-3 block w-full text-left"
+                      className="mb-2 block w-full text-left cursor-pointer"
                     >
-                      <h1
-                        className="text-3xl font-semibold leading-tight text-[var(--text-primary)] transition hover:text-[var(--accent-light)] md:text-4xl lg:text-5xl"
-                        style={{ fontFamily: 'var(--font-serif)' }}
-                      >
+                      <h1 className="font-serif text-3xl font-semibold leading-tight text-text-primary transition hover:text-brass-light md:text-4xl lg:text-5xl">
                         {book.title}
                       </h1>
                     </button>
                     <button
                       type="button"
                       onClick={() => openEdit('author')}
-                      className="text-left text-lg text-[var(--text-secondary)] transition hover:text-[var(--accent-light)] md:text-xl"
+                      className="text-left text-lg text-text-secondary transition hover:text-brass-light md:text-xl cursor-pointer"
                     >
                       {book.author}
                     </button>
@@ -316,7 +389,7 @@ export default function BookDetailPage({ params }: Props) {
                     <button
                       type="button"
                       onClick={() => openEdit('rating')}
-                      className="flex items-center gap-1 rounded-lg transition hover:opacity-90"
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-xl px-1.5 transition hover:bg-wood-surface cursor-pointer"
                       aria-label={`Avaliação: ${book.rating ?? 0} de 5 — editar`}
                     >
                       {[...Array(5)].map((_, i) => (
@@ -324,11 +397,14 @@ export default function BookDetailPage({ params }: Props) {
                           key={i}
                           className={`h-5 w-5 ${
                             book.rating != null && i < book.rating
-                              ? 'fill-current text-amber-500'
-                              : 'text-[var(--text-muted)]'
+                              ? 'fill-current text-brass'
+                              : 'text-border-light'
                           }`}
                         />
                       ))}
+                      <span className="ml-2 font-mono text-xs text-text-muted">
+                        {book.rating != null ? `${book.rating}/5` : 'Sem nota'}
+                      </span>
                     </button>
 
                     <div className="flex items-center gap-2">
@@ -336,18 +412,18 @@ export default function BookDetailPage({ params }: Props) {
                         type="button"
                         disabled={busy}
                         onClick={() => openEdit('title')}
-                        className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-[#1a1208] transition hover:bg-[var(--accent-light)] disabled:opacity-60"
+                        className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-brass px-4 py-2.5 text-sm font-semibold text-brass-ink transition hover:bg-brass-light disabled:opacity-60 cursor-pointer"
                       >
                         <EditIcon className="h-4 w-4" />
-                        Editar
+                        Editar ficha
                       </button>
                       <button
                         type="button"
                         disabled={busy}
                         onClick={handleDuplicate}
-                        className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] text-[var(--text-secondary)] transition hover:border-[var(--accent)]/50 hover:text-[var(--accent-light)] disabled:opacity-60"
-                        title="Duplicar livro"
-                        aria-label="Duplicar livro"
+                        className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-wood-surface text-text-secondary transition hover:border-brass/50 hover:text-brass-light disabled:opacity-60 cursor-pointer"
+                        title="Duplicar volume"
+                        aria-label="Duplicar volume"
                       >
                         <DuplicateIcon className="h-4 w-4" />
                       </button>
@@ -355,9 +431,9 @@ export default function BookDetailPage({ params }: Props) {
                         type="button"
                         disabled={busy}
                         onClick={() => setConfirmDelete(true)}
-                        className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] text-[var(--text-secondary)] transition hover:border-[var(--danger)] hover:text-[var(--danger)] disabled:opacity-60"
-                        title="Excluir livro"
-                        aria-label="Excluir livro"
+                        className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-wood-surface text-text-secondary transition hover:border-danger hover:text-danger disabled:opacity-60 cursor-pointer"
+                        title="Retirar da estante"
+                        aria-label="Retirar da estante"
                       >
                         <DeleteIcon className="h-4 w-4" />
                       </button>
@@ -365,22 +441,27 @@ export default function BookDetailPage({ params }: Props) {
                   </div>
 
                   <div>
-                    <p className="mb-3 text-xs uppercase tracking-[0.16em] text-[var(--text-muted)]">
-                      Status na estante
+                    <p className="mb-2.5 font-mono text-xs uppercase tracking-[0.16em] text-text-muted">
+                      Situação na estante
                     </p>
-                    <div className="flex flex-wrap gap-2">
+                    <div
+                      role="group"
+                      aria-label="Situação na estante"
+                      className="inline-flex flex-wrap gap-1 rounded-2xl border border-border bg-wood-input p-1.5"
+                    >
                       {BOOK_STATUS_OPTIONS.map((option) => {
                         const active = book.status === option.value
                         return (
                           <button
                             key={option.value}
                             type="button"
+                            aria-pressed={active}
                             disabled={busy}
                             onClick={() => handleStatusChange(option.value)}
-                            className={`rounded-full px-3.5 py-1.5 text-sm transition disabled:opacity-60 ${
+                            className={`min-h-[44px] rounded-xl px-3.5 text-xs font-medium transition disabled:opacity-60 cursor-pointer ${
                               active
-                                ? 'bg-[var(--accent)] font-semibold text-[#1a1208]'
-                                : 'border border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--accent)]/40 hover:text-[var(--accent-light)]'
+                                ? 'bg-brass font-semibold text-brass-ink shadow-sm'
+                                : 'text-text-secondary hover:bg-wood-surface hover:text-text-primary'
                             }`}
                           >
                             {option.label}
@@ -392,21 +473,23 @@ export default function BookDetailPage({ params }: Props) {
                 </div>
               </section>
 
-              {/* Conteúdo */}
-              <div className="grid gap-10 lg:grid-cols-[1.4fr_1fr] lg:gap-12">
-                <div className="space-y-10">
-                  <section>
-                    <h2
-                      className="mb-3 text-xl font-semibold text-[var(--text-primary)]"
-                      style={{ fontFamily: 'var(--font-serif)' }}
-                    >
-                      Sinopse
-                    </h2>
+              {/* Conteúdo: Papel (leitura/escrita) + Ficha técnica (Geist Mono sobre madeira) */}
+              <div className="grid gap-8 lg:grid-cols-[1.45fr_1fr] lg:gap-10">
+                <div className="space-y-6">
+                  <section className="paper-sheet rounded-2xl p-6 sm:p-8">
+                    <div className="mb-3 flex items-center justify-between border-b border-paper-border pb-2.5">
+                      <h2 className="font-serif text-xl font-semibold text-paper-ink">
+                        Sinopse
+                      </h2>
+                      <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-paper-muted">
+                        Folha de rosto
+                      </span>
+                    </div>
                     {book.description ? (
                       <button
                         type="button"
                         onClick={() => openEdit('description')}
-                        className="block max-w-prose text-left text-base leading-relaxed text-[var(--text-secondary)] transition hover:text-[var(--accent-light)]"
+                        className="block w-full max-w-prose text-left font-serif italic text-base leading-relaxed text-paper-ink transition hover:opacity-80 cursor-pointer"
                       >
                         {book.description}
                       </button>
@@ -414,25 +497,27 @@ export default function BookDetailPage({ params }: Props) {
                       <button
                         type="button"
                         onClick={() => openEdit('description')}
-                        className="text-sm text-[var(--text-muted)] transition hover:text-[var(--accent-light)]"
+                        className="min-h-[44px] text-left font-serif italic text-sm text-paper-muted transition hover:text-paper-ink cursor-pointer"
                       >
-                        Sem sinopse ainda — tocar para adicionar
+                        Nenhuma sinopse anotada ainda — toque para registrar.
                       </button>
                     )}
                   </section>
 
-                  <section>
-                    <h2
-                      className="mb-3 text-xl font-semibold text-[var(--text-primary)]"
-                      style={{ fontFamily: 'var(--font-serif)' }}
-                    >
-                      Anotações
-                    </h2>
+                  <section className="paper-sheet rounded-2xl p-6 sm:p-8">
+                    <div className="mb-3 flex items-center justify-between border-b border-paper-border pb-2.5">
+                      <h2 className="font-serif text-xl font-semibold text-paper-ink">
+                        Anotações de leitura
+                      </h2>
+                      <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-paper-muted">
+                        Margem pessoal
+                      </span>
+                    </div>
                     {book.notes ? (
                       <button
                         type="button"
                         onClick={() => openEdit('notes')}
-                        className="block max-w-prose whitespace-pre-wrap text-left text-base leading-relaxed text-[var(--text-secondary)] transition hover:text-[var(--accent-light)]"
+                        className="block w-full max-w-prose whitespace-pre-wrap text-left font-serif italic text-base leading-relaxed text-paper-ink transition hover:opacity-80 cursor-pointer"
                       >
                         {book.notes}
                       </button>
@@ -440,23 +525,25 @@ export default function BookDetailPage({ params }: Props) {
                       <button
                         type="button"
                         onClick={() => openEdit('notes')}
-                        className="text-sm text-[var(--text-muted)] transition hover:text-[var(--accent-light)]"
+                        className="min-h-[44px] text-left font-serif italic text-sm text-paper-muted transition hover:text-paper-ink cursor-pointer"
                       >
-                        Nenhuma anotação — tocar para escrever
+                        Folha em branco — toque para guardar trechos ou impressões.
                       </button>
                     )}
                   </section>
                 </div>
 
-                <aside>
-                  <h2
-                    className="mb-4 text-xl font-semibold text-[var(--text-primary)]"
-                    style={{ fontFamily: 'var(--font-serif)' }}
-                  >
-                    Detalhes
-                  </h2>
+                <aside className="rounded-2xl border border-border bg-wood-surface p-6 self-start">
+                  <div className="mb-4 flex items-center justify-between border-b border-border-subtle pb-3">
+                    <h2 className="font-serif text-xl font-semibold text-text-primary">
+                      Ficha técnica
+                    </h2>
+                    <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-text-muted">
+                      Catálogo
+                    </span>
+                  </div>
                   {metaItems.length > 0 ? (
-                    <div className="divide-y divide-[var(--border-subtle)] border-y border-[var(--border-subtle)]">
+                    <div className="divide-y divide-border-subtle font-mono">
                       {metaItems.map((item) => {
                         const Icon = item.icon
                         return (
@@ -464,13 +551,13 @@ export default function BookDetailPage({ params }: Props) {
                             key={item.label}
                             type="button"
                             onClick={() => openEdit(item.field)}
-                            className="flex w-full items-start justify-between gap-4 py-3.5 text-left transition hover:bg-white/[0.02]"
+                            className="flex min-h-[44px] w-full items-center justify-between gap-4 py-3 text-left transition hover:bg-hover/60 px-2 -mx-2 rounded-lg cursor-pointer"
                           >
-                            <span className="flex items-center gap-2 text-sm text-[var(--text-muted)]">
+                            <span className="flex items-center gap-2 text-xs uppercase tracking-[0.08em] text-text-muted">
                               {Icon ? <Icon className="h-3.5 w-3.5 shrink-0" /> : null}
                               {item.label}
                             </span>
-                            <span className="text-right text-sm font-medium text-[var(--text-primary)]">
+                            <span className="text-right text-xs font-medium text-text-primary">
                               {item.value}
                             </span>
                           </button>
@@ -481,15 +568,16 @@ export default function BookDetailPage({ params }: Props) {
                     <button
                       type="button"
                       onClick={() => openEdit('publisher')}
-                      className="text-sm text-[var(--text-muted)] transition hover:text-[var(--accent-light)]"
+                      className="min-h-[44px] font-mono text-xs text-text-muted transition hover:text-brass-light cursor-pointer"
                     >
-                      Sem detalhes cadastrados — editar
+                      Ficha vazia — toque para catalogar editora, ano ou ISBN.
                     </button>
                   )}
                 </aside>
               </div>
             </div>
           )}
+          </div>
         </div>
 
         {editFocus && book && (
