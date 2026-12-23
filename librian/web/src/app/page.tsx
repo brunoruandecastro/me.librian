@@ -8,9 +8,10 @@ import HighlightsCarousel from "@/components/HighlightsCarousel"
 import TactileBookshelf from "@/components/TactileBookshelf"
 import NightstandStack from "@/components/NightstandStack"
 import CountUp from "@/components/CountUp"
+import ExLibrisSeal from "@/components/ExLibrisSeal"
 import Link from "next/link"
 import { useCallback, useEffect, useState } from "react"
-import { AddBookIcon, BrandIcon, ShelfIcon } from "@/lib/icons"
+import { AddBookIcon, ShelfIcon } from "@/lib/icons"
 import { useShelf } from "@/contexts/ShelfContext"
 import { Book, bookService, mapApiStatusToUi, UiBookStatus, UserStats } from "@/services/bookService"
 
@@ -173,28 +174,22 @@ export default function HomePage() {
         )}
 
         {loadingBooks ? (
-          <div className="flex justify-center py-16">
-            <div className="h-10 w-10 animate-spin rounded-full border-b-2 border-accent" />
-          </div>
+          <ExLibrisSeal variant="loading" title="Arrumando as prateleiras…" />
         ) : totalBooks === 0 ? (
-          <div className="rounded-3xl border border-dashed border-[var(--border)] px-6 py-16 text-center">
-            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--accent-muted)]">
-              <BrandIcon className="h-8 w-8 text-accent" />
-            </div>
-            <h2 className="mb-2 text-2xl font-semibold text-[var(--text-primary)]" style={{ fontFamily: 'var(--font-serif)' }}>
-              Comece sua estante
-            </h2>
-            <p className="mx-auto mb-6 max-w-md text-[var(--text-secondary)]">
-              Adicione o primeiro livro ou importe uma planilha na estante completa.
-            </p>
-            <Link
-              href="/books/new"
-              className="inline-flex items-center gap-2 rounded-2xl bg-[var(--accent)] px-6 py-3 font-semibold text-[#1a1208]"
-            >
-              <AddBookIcon className="h-5 w-5" />
-              Adicionar livro
-            </Link>
-          </div>
+          <ExLibrisSeal
+            variant="empty"
+            title="A estante ainda espera o primeiro volume"
+            subtitle="Nada por aqui ainda. Quer procurar pelo ISBN ou trazer sua planilha?"
+            action={
+              <Link
+                href="/books/new"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-brass px-6 py-2.5 text-sm font-semibold text-brass-ink transition hover:bg-brass-light"
+              >
+                <AddBookIcon className="h-4 w-4" />
+                Catalogar primeiro volume
+              </Link>
+            }
+          />
         ) : (
           <>
             {readingApiBooks.length > 0 && <NightstandStack books={readingApiBooks} />}

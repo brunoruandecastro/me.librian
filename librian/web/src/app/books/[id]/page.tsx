@@ -6,6 +6,7 @@ import { use, useEffect, useState } from "react"
 import Layout from "@/components/Layout"
 import ProtectedRoute from "@/components/ProtectedRoute"
 import BookEditModal from "@/components/BookEditModal"
+import ExLibrisSeal from "@/components/ExLibrisSeal"
 import TypographicCover from "@/components/TypographicCover"
 import type { BookEditFocusField } from "@/components/BookEditModal"
 import {
@@ -257,11 +258,7 @@ export default function BookDetailPage({ params }: Props) {
               </Link>
             </nav>
 
-          {loading && (
-            <div className="flex justify-center py-24">
-              <div className="h-10 w-10 animate-spin rounded-full border-b-2 border-brass" />
-            </div>
-          )}
+          {loading && <ExLibrisSeal variant="loading" title="Retirando o volume da prateleira…" />}
 
           {error && (
             <div className="rounded-xl border border-danger/30 bg-danger-light p-4 text-danger">

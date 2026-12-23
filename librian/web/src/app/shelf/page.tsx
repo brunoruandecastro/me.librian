@@ -7,8 +7,10 @@ import Layout from '@/components/Layout'
 import ProtectedRoute from '@/components/ProtectedRoute'
 import BookXlsxActions from '@/components/BookXlsxActions'
 import BookEditModal from '@/components/BookEditModal'
+import ExLibrisSeal from '@/components/ExLibrisSeal'
 import Pagination from '@/components/Pagination'
 import TactileBookshelf from '@/components/TactileBookshelf'
+import TypographicCover from '@/components/TypographicCover'
 import {
   AddBookIcon,
   CloseIcon,
@@ -381,11 +383,7 @@ function ShelfPageContent() {
           ))}
         </div>
 
-        {loading && (
-          <div className="flex justify-center py-16">
-            <div className="h-10 w-10 animate-spin rounded-full border-b-2 border-[var(--accent)]" />
-          </div>
-        )}
+        {loading && <ExLibrisSeal variant="loading" title="Consultando o catálogo da estante…" />}
 
         {error && (
           <div className="mb-6 rounded-2xl border border-[var(--danger)]/30 bg-[var(--danger-light)] p-4 text-[var(--danger)]">
@@ -402,22 +400,28 @@ function ShelfPageContent() {
             >
               <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
                   <Link href={`/books/${book.id}`} className="flex min-w-0 flex-1 items-center gap-4">
-                    <div className="h-20 w-14 shrink-0 overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface-secondary)]">
+                    <div className="h-20 w-14 shrink-0 overflow-hidden rounded-lg border border-border bg-wood-elevated">
                       {book.coverUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={book.coverUrl} alt="" className="h-full w-full object-cover" />
                       ) : (
-                        <div className="flex h-full items-center justify-center px-1 text-center text-[10px] text-[var(--text-muted)]">
-                          Sem capa
-                        </div>
+                        <TypographicCover
+                          title={book.title}
+                          author={book.author}
+                          year={book.year}
+                          pages={book.pages}
+                          spineColor={book.spineColor}
+                          bindingMaterial={book.bindingMaterial}
+                          size="xs"
+                        />
                       )}
                     </div>
                     <div className="min-w-0">
-                      <h2 className="truncate text-lg font-semibold text-[var(--text-primary)] hover:text-[var(--accent-light)]">
+                      <h2 className="truncate font-serif text-lg font-semibold text-text-primary hover:text-brass-light">
                         {book.title}
                       </h2>
-                      <p className="truncate text-sm text-[var(--text-secondary)]">{book.author}</p>
-                      <p className="mt-1 text-xs text-[var(--text-muted)]">
+                      <p className="truncate text-sm text-text-secondary">{book.author}</p>
+                      <p className="mt-1 font-mono text-xs text-text-muted">
                         {book.year ? `${book.year} · ` : ''}
                         {statusLabel(book.status)}
                       </p>
@@ -484,8 +488,25 @@ function ShelfPageContent() {
           ))}
 
           {books.length === 0 && (
-            <div className="rounded-2xl border border-dashed border-[var(--border)] px-6 py-16 text-center">
-              <p className="text-[var(--text-secondary)]">Nenhum livro neste filtro.</p>
+            <div className="py-6">
+              <ExLibrisSeal
+                variant="empty"
+                title="Nada por aqui."
+                subtitle={
+                  query
+                    ? `Nenhum volume encontrado para “${query}”. Quer procurar pelo ISBN?`
+                    : 'Nenhum volume nesta prateleira. Quer procurar pelo ISBN e acrescentar um exemplar?'
+                }
+                action={
+                  <Link
+                    href="/books/new"
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-brass px-5 py-2.5 text-sm font-semibold text-brass-ink transition hover:bg-brass-light"
+                  >
+                    <AddBookIcon className="h-4 w-4" />
+                    Procurar pelo ISBN
+                  </Link>
+                }
+              />
             </div>
           )}
 
@@ -710,11 +731,12 @@ function FilterChip({
   return (
     <button
       type="button"
+      aria-pressed={active}
       onClick={onClick}
-      className={`rounded-full px-3 py-1.5 text-sm transition ${
+      className={`min-h-[44px] rounded-full px-4 py-2 text-sm transition cursor-pointer ${
         active
-          ? 'bg-[var(--accent)] font-semibold text-[#1a1208]'
-          : 'border border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--accent)]/40 hover:text-[var(--accent-light)]'
+          ? 'bg-brass font-semibold text-brass-ink'
+          : 'border border-border text-text-secondary hover:border-brass/40 hover:text-brass-light'
       }`}
     >
       {label}

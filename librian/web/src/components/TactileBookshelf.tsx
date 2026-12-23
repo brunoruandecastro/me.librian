@@ -2,6 +2,7 @@
 
 import Link from "next/link"
 import { useEffect, useMemo, useState } from "react"
+import ExLibrisSeal from "@/components/ExLibrisSeal"
 import TypographicCover from "@/components/TypographicCover"
 import {
   ApiBookStatus,
@@ -342,8 +343,12 @@ export default function TactileBookshelf({
 
   if (books.length === 0) {
     return (
-      <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface)] px-6 py-12 text-center">
-        <p className="text-sm text-[var(--text-secondary)]">{emptyMessage}</p>
+      <div className="py-4">
+        <ExLibrisSeal
+          variant="empty"
+          title="Nada por aqui."
+          subtitle={emptyMessage}
+        />
       </div>
     )
   }
