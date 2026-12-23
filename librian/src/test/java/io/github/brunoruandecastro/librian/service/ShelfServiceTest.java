@@ -11,6 +11,7 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -27,6 +28,7 @@ class ShelfServiceTest {
     private ShelfRepository shelfRepository;
     private BookRepository bookRepository;
     private UserService userService;
+    private ApplicationEventPublisher eventPublisher;
     private ShelfService shelfService;
 
     @BeforeEach
@@ -34,7 +36,8 @@ class ShelfServiceTest {
         shelfRepository = mock(ShelfRepository.class);
         bookRepository = mock(BookRepository.class);
         userService = mock(UserService.class);
-        shelfService = new ShelfService(shelfRepository, bookRepository, userService);
+        eventPublisher = mock(ApplicationEventPublisher.class);
+        shelfService = new ShelfService(shelfRepository, bookRepository, userService, eventPublisher);
     }
 
     @Test

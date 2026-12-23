@@ -3,6 +3,7 @@ package io.github.brunoruandecastro.librian.service;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,6 +14,7 @@ import io.github.brunoruandecastro.librian.dto.shelf.ShelfResponseDTO;
 import io.github.brunoruandecastro.librian.entity.Book;
 import io.github.brunoruandecastro.librian.entity.Shelf;
 import io.github.brunoruandecastro.librian.entity.User;
+import io.github.brunoruandecastro.librian.event.BookEmbeddingEvent;
 import io.github.brunoruandecastro.librian.repository.BookRepository;
 import io.github.brunoruandecastro.librian.repository.ShelfRepository;
 
@@ -22,14 +24,17 @@ public class ShelfService {
     private final ShelfRepository shelfRepository;
     private final BookRepository bookRepository;
     private final UserService userService;
+    private final ApplicationEventPublisher eventPublisher;
 
     public ShelfService(
             ShelfRepository shelfRepository,
             BookRepository bookRepository,
-            UserService userService) {
+            UserService userService,
+            ApplicationEventPublisher eventPublisher) {
         this.shelfRepository = shelfRepository;
         this.bookRepository = bookRepository;
         this.userService = userService;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional(readOnly = true)
@@ -87,14 +92,18 @@ public class ShelfService {
         }
 
         shelf.getBooks().add(book);
-        return toResponse(shelfRepository.save(shelf));
+        Shelf saved = shelfRepository.save(shelf);
+        eventPublisher.publishEvent(new BookEmbeddingEvent(bookId, userId));
+        return toResponse(saved);
     }
 
     @Transactional
     public ShelfResponseDTO removeBookFromShelf(UUID shelfId, UUID bookId, UUID userId) {
         Shelf shelf = getOwnedShelf(shelfId, userId);
         shelf.getBooks().removeIf(b -> b.getId().equals(bookId));
-        return toResponse(shelfRepository.save(shelf));
+        Shelf saved = shelfRepository.save(shelf);
+        eventPublisher.publishEvent(new BookEmbeddingEvent(bookId, userId));
+        return toResponse(saved);
     }
 
     private Shelf getOwnedShelf(UUID shelfId, UUID userId) {

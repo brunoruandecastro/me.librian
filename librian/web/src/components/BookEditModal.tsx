@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from 'react'
+import EditorialSelect from '@/components/EditorialSelect'
 import { CloseIcon, RatingIcon } from '@/lib/icons'
 import {
   BINDING_MATERIAL_OPTIONS,
@@ -215,19 +216,14 @@ export default function BookEditModal({ book, onClose, onSaved, focusField = 'ti
                   required
                 />
               </Field>
-              <Field label="Status">
-                <select
-                  data-edit-field="status"
-                  className="field-input w-full"
+              <Field label="Situação">
+                <EditorialSelect
+                  ariaLabel="Situação na estante"
                   value={form.status}
-                  onChange={(e) => setField('status', e.target.value as ApiBookStatus)}
-                >
-                  {BOOK_STATUS_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => setField('status', val as ApiBookStatus)}
+                  options={BOOK_STATUS_OPTIONS}
+                  className="w-full"
+                />
               </Field>
               <Field label="ISBN">
                 <input

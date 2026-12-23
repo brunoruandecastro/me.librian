@@ -6,6 +6,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -25,6 +26,7 @@ import io.github.brunoruandecastro.librian.dto.common.PageResponseDTO;
 import io.github.brunoruandecastro.librian.entity.Book;
 import io.github.brunoruandecastro.librian.entity.User;
 import io.github.brunoruandecastro.librian.enums.BookStatus;
+import io.github.brunoruandecastro.librian.event.BookEmbeddingEvent;
 import io.github.brunoruandecastro.librian.extensions.BookMapper;
 import io.github.brunoruandecastro.librian.repository.BookRepository;
 import io.github.brunoruandecastro.librian.repository.spec.BookSpecifications;
@@ -42,18 +44,21 @@ public class BookService {
     private final UserService userService;
     private final BookXlsxAdapter bookXlsxAdapter;
     private final Validator validator;
+    private final ApplicationEventPublisher eventPublisher;
 
     public BookService(
             BookRepository bookRepository,
             BookMapper bookMapper,
             UserService userService,
             BookXlsxAdapter bookXlsxAdapter,
-            Validator validator) {
+            Validator validator,
+            ApplicationEventPublisher eventPublisher) {
         this.bookRepository = bookRepository;
         this.bookMapper = bookMapper;
         this.userService = userService;
         this.bookXlsxAdapter = bookXlsxAdapter;
         this.validator = validator;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -61,7 +66,9 @@ public class BookService {
         User user = userService.getById(userId);
         Book book = bookMapper.toEntity(bookCreateRequestDTO);
         book.setUser(user);
-        return bookMapper.toResponse(bookRepository.save(book));
+        Book saved = bookRepository.save(book);
+        eventPublisher.publishEvent(new BookEmbeddingEvent(saved.getId(), userId));
+        return bookMapper.toResponse(saved);
     }
 
     @Transactional(readOnly = true)
@@ -78,7 +85,9 @@ public class BookService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Book not found"));
         assertOwnership(book, userId);
         bookMapper.apply(request, book);
-        return bookMapper.toResponse(bookRepository.save(book));
+        Book saved = bookRepository.save(book);
+        eventPublisher.publishEvent(new BookEmbeddingEvent(saved.getId(), userId));
+        return bookMapper.toResponse(saved);
     }
 
     @Transactional
@@ -108,12 +117,14 @@ public class BookService {
         int safeSize = Math.min(Math.max(size, 1), 50);
         String query = q != null && !q.isBlank() ? q.trim() : null;
 
+        // Spring Data JPA 3.4+ não suporta NullHandling explícito em Criteria Queries (Specification);
+        // no PostgreSQL, ordenação ASC já coloca valores NULL por último (NULLS LAST) por padrão.
         Pageable pageable = PageRequest.of(
                 safePage,
                 safeSize,
                 Sort.by(
-                        Sort.Order.asc("shelfRow").nullsLast(),
-                        Sort.Order.asc("shelfPosition").nullsLast(),
+                        Sort.Order.asc("shelfRow"),
+                        Sort.Order.asc("shelfPosition"),
                         Sort.Order.desc("updatedAt")));
         Page<Book> result = bookRepository.findAll(
                 BookSpecifications.searchFilter(userId, status, shelfId, query),
@@ -209,7 +220,9 @@ public class BookService {
             try {
                 Book book = bookMapper.toEntity(request);
                 book.setUser(user);
-                result.getBooks().add(bookMapper.toResponse(bookRepository.save(book)));
+                Book saved = bookRepository.save(book);
+                eventPublisher.publishEvent(new BookEmbeddingEvent(saved.getId(), userId));
+                result.getBooks().add(bookMapper.toResponse(saved));
             } catch (RuntimeException ex) {
                 String message = ex instanceof ResponseStatusException rse && rse.getReason() != null
                         ? rse.getReason()

@@ -543,6 +543,51 @@ class BookService {
     }
     return response.json();
   }
+
+  async semanticSearchBooks(
+    q: string,
+    limit = 8,
+    signal?: AbortSignal,
+  ): Promise<SemanticBookMatch[]> {
+    const query = q.trim();
+    if (!query) return [];
+
+    const params = new URLSearchParams({
+      q: query,
+      limit: String(limit),
+    });
+    const response = await fetch(`${API_BASE_URL}/books/semantic-search?${params.toString()}`, {
+      method: 'GET',
+      headers: await this.getAuthHeaders(),
+      signal,
+    });
+    if (!response.ok) {
+      throw new Error(await this.parseError(response, 'Erro na busca inteligente'));
+    }
+    return response.json();
+  }
+
+  async getSemanticIndexStatus(): Promise<SemanticIndexStatus> {
+    const response = await fetch(`${API_BASE_URL}/books/semantic-index/status`, {
+      method: 'GET',
+      headers: await this.getAuthHeaders(),
+    });
+    if (!response.ok) {
+      throw new Error(await this.parseError(response, 'Erro ao verificar índice semântico'));
+    }
+    return response.json();
+  }
+
+  async reindexSemanticBooks(): Promise<SemanticReindexResult> {
+    const response = await fetch(`${API_BASE_URL}/books/semantic-index/reindex`, {
+      method: 'POST',
+      headers: await this.getAuthHeaders(),
+    });
+    if (!response.ok) {
+      throw new Error(await this.parseError(response, 'Erro ao indexar acervo'));
+    }
+    return response.json();
+  }
 }
 
 export interface BookPlacement {
@@ -556,6 +601,25 @@ export interface BookImportResult {
   failed: number;
   books: Book[];
   errors: Array<{ row: number; message: string }>;
+}
+
+export interface SemanticBookMatch {
+  book: Book;
+  similarity: number;
+}
+
+export interface SemanticIndexStatus {
+  aiEnabled: boolean;
+  providerAvailable: boolean;
+  totalBooks: number;
+  indexedBooks: number;
+}
+
+export interface SemanticReindexResult {
+  totalBooks: number;
+  indexed: number;
+  skipped: number;
+  failed: number;
 }
 
 export const bookService = new BookService();

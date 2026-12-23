@@ -3,7 +3,7 @@
 import { useAuth } from '@/contexts/AuthContext'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useRef, useState } from 'react'
-import { BrandIcon } from '@/lib/icons'
+import { LibrianMark } from '@/components/LibrianBrand'
 import { API_URLS } from '@/config/apis'
 
 function AuthCallbackContent() {
@@ -76,7 +76,7 @@ function AuthCallbackContent() {
     <div className="auth-shell">
       <div className="auth-panel text-center space-y-5">
         <div className="auth-brand-mark mx-auto animate-pulse">
-          <BrandIcon className="w-8 h-8" strokeWidth={2.25} />
+          <LibrianMark variant="on-brass" className="w-10 h-10" />
         </div>
         <div className="space-y-2">
           <h2 className="auth-brand-title text-[1.75rem]">

@@ -6,6 +6,7 @@ import { use, useEffect, useRef, useState } from "react"
 import Layout from "@/components/Layout"
 import ProtectedRoute from "@/components/ProtectedRoute"
 import BookEditModal from "@/components/BookEditModal"
+import EditorialSelect from "@/components/EditorialSelect"
 import ExLibrisSeal from "@/components/ExLibrisSeal"
 import TypographicCover from "@/components/TypographicCover"
 import type { BookEditFocusField } from "@/components/BookEditModal"
@@ -471,29 +472,21 @@ export default function BookDetailPage({ params }: Props) {
                         })}
                       </div>
 
-                      <label htmlFor="secondary-status" className="sr-only">
-                        Outras situações
-                      </label>
-                      <select
+                      <EditorialSelect
                         id="secondary-status"
+                        ariaLabel="Outras situações"
                         value={isSecondaryStatus ? book.status : ''}
+                        placeholder="Outro…"
                         disabled={busy}
-                        onChange={(e) => {
-                          if (e.target.value) {
-                            void handleStatusChange(e.target.value as ApiBookStatus)
+                        highlightActive={isSecondaryStatus}
+                        onChange={(val) => {
+                          if (val) {
+                            void handleStatusChange(val as ApiBookStatus)
                           }
                         }}
-                        className={`field-input !w-auto min-h-[44px] !py-2 !px-3 text-xs ${
-                          isSecondaryStatus ? '!border-brass !text-brass-light' : ''
-                        }`}
-                      >
-                        <option value="">Outro…</option>
-                        {BOOK_STATUS_OPTIONS.filter((o) => SECONDARY_STATUSES.includes(o.value)).map((option) => (
-                          <option key={option.value} value={option.value}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </select>
+                        options={BOOK_STATUS_OPTIONS.filter((o) => SECONDARY_STATUSES.includes(o.value))}
+                        className="min-w-[8.5rem]"
+                      />
                     </div>
                   </div>
                 </div>

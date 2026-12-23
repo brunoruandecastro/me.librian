@@ -13,6 +13,8 @@ import io.github.brunoruandecastro.librian.entity.Book;
 public interface BookRepository extends JpaRepository<Book, UUID>, JpaSpecificationExecutor<Book> {
     List<Book> findByUserId(UUID userId);
 
+    long countByUserId(UUID userId);
+
     @Query("""
             select
                 count(b) as totalBooks,

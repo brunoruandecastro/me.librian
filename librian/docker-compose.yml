@@ -18,7 +18,7 @@ services:
       - librian-network
 
   db:
-    image: postgres:15-alpine
+    image: pgvector/pgvector:pg15
     restart: always
     environment:
       - POSTGRES_DB=${DB_NAME:-librian}
@@ -36,8 +36,19 @@ services:
     networks:
       - librian-network
 
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["ai-local"]
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - librian-network
+
 volumes:
   db_data:
+  ollama_data:
 
 networks:
   librian-network:

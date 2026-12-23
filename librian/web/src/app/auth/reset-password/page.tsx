@@ -4,7 +4,7 @@ import { Suspense, FormEvent, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { useAuth } from '@/contexts/AuthContext'
-import { BrandIcon } from '@/lib/icons'
+import { LibrianMark } from '@/components/LibrianBrand'
 
 function ResetPasswordContent() {
   const searchParams = useSearchParams()
@@ -49,7 +49,7 @@ function ResetPasswordContent() {
       <div className="auth-panel animate-slide-up">
         <div className="auth-brand">
           <div className="auth-brand-mark">
-            <BrandIcon className="w-8 h-8" strokeWidth={2.25} />
+            <LibrianMark variant="on-brass" className="w-10 h-10" />
           </div>
           <h1 className="auth-brand-title">Nova senha</h1>
           <p className="auth-brand-subtitle">Defina uma nova senha para sua conta Librian</p>

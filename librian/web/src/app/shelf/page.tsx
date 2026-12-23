@@ -7,6 +7,7 @@ import Layout from '@/components/Layout'
 import ProtectedRoute from '@/components/ProtectedRoute'
 import BookXlsxActions from '@/components/BookXlsxActions'
 import BookEditModal from '@/components/BookEditModal'
+import EditorialSelect from '@/components/EditorialSelect'
 import ExLibrisSeal from '@/components/ExLibrisSeal'
 import Pagination from '@/components/Pagination'
 import TactileBookshelf from '@/components/TactileBookshelf'
@@ -353,20 +354,20 @@ function ShelfPageContent() {
       {/* Barra única de filtros (Prateleiras + Status) */}
       <section className="mb-6 rounded-2xl border border-border bg-wood-surface p-3.5 sm:p-4 space-y-3">
         <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor="shelf-select" className="sr-only">Prateleira</label>
-          <select
+          <EditorialSelect
             id="shelf-select"
+            ariaLabel="Filtrar por prateleira"
             value={activeShelfId ?? ''}
-            onChange={(e) => setActiveShelfId(e.target.value || null)}
-            className="field-input !w-auto min-h-[44px] min-w-[12rem] !py-2 !px-3 text-sm"
-          >
-            <option value="">Todas as prateleiras</option>
-            {shelves.map((shelf) => (
-              <option key={shelf.id} value={shelf.id}>
-                {shelf.name} ({shelf.bookCount})
-              </option>
-            ))}
-          </select>
+            onChange={(val) => setActiveShelfId(val || null)}
+            options={[
+              { value: '', label: 'Todas as prateleiras' },
+              ...shelves.map((shelf) => ({
+                value: shelf.id,
+                label: `${shelf.name} (${shelf.bookCount})`,
+              })),
+            ]}
+            className="min-w-[13.5rem]"
+          />
 
           {activeShelf && (
             <button
@@ -501,20 +502,16 @@ function ShelfPageContent() {
                   </Link>
 
                   <div className="flex items-center justify-end gap-2">
-                    <label className="sr-only" htmlFor={`status-${book.id}`}>Status</label>
-                    <select
+                    <EditorialSelect
                       id={`status-${book.id}`}
+                      ariaLabel={`Situação de ${book.title}`}
                       value={book.status}
                       disabled={busyId === book.id}
-                      onChange={(event) => handleStatusChange(book, event.target.value as ApiBookStatus)}
-                      className="field-input !w-auto min-h-[44px] min-w-[9.5rem] !py-2 !px-3 text-xs"
-                    >
-                      {BOOK_STATUS_OPTIONS.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(val) => handleStatusChange(book, val as ApiBookStatus)}
+                      options={BOOK_STATUS_OPTIONS}
+                      align="right"
+                      className="min-w-[9.5rem]"
+                    />
 
                     <div className="relative">
                       <button
