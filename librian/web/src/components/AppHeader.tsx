@@ -5,7 +5,6 @@ import LibrianBrand from "@/components/LibrianBrand"
 import SearchPalette from "@/components/SearchPalette"
 import {
   ShelfIcon,
-  SearchIcon,
   AddBookIcon,
   ProfileIcon,
   LogoutIcon,
@@ -50,8 +49,13 @@ export default function AppHeader() {
         setIsSearchOpen((prev) => !prev)
       }
     }
+    const onOpenSearch = () => setIsSearchOpen(true)
     window.addEventListener("keydown", onKeyDown)
-    return () => window.removeEventListener("keydown", onKeyDown)
+    window.addEventListener("librian:open-search", onOpenSearch)
+    return () => {
+      window.removeEventListener("keydown", onKeyDown)
+      window.removeEventListener("librian:open-search", onOpenSearch)
+    }
   }, [user])
 
   const handleLogout = () => {
@@ -89,17 +93,6 @@ export default function AppHeader() {
           <div className="flex items-center gap-2.5">
             {user ? (
               <>
-                <button
-                  type="button"
-                  onClick={() => setIsSearchOpen(true)}
-                  aria-label="Pesquisar na estante (⌘B ou Ctrl+B)"
-                  title="Pesquisar (⌘B / Ctrl+B)"
-                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-xl border border-border bg-wood-input px-3 text-text-secondary transition hover:border-brass/50 hover:text-brass-light cursor-pointer"
-                >
-                  <SearchIcon className="w-4 h-4" />
-                  <kbd className="hidden sm:inline font-mono text-[11px] text-text-muted">⌘B</kbd>
-                </button>
-
                 <Link
                   href="/books/new"
                   className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-brass px-3.5 sm:px-4 text-sm font-semibold text-brass-ink transition hover:bg-brass-light"
@@ -190,17 +183,6 @@ export default function AppHeader() {
           <div className="lg:hidden mt-3 pb-4 border-t border-border-subtle pt-4 space-y-2">
             {user ? (
               <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsMobileMenuOpen(false)
-                    setIsSearchOpen(true)
-                  }}
-                  className="w-full flex min-h-[44px] items-center gap-3 px-4 text-text-secondary hover:text-brass-light rounded-xl hover:bg-hover font-medium text-sm cursor-pointer"
-                >
-                  <SearchIcon className="w-4 h-4" />
-                  <span>Pesquisar na estante</span>
-                </button>
                 <Link
                   href="/shelf"
                   onClick={() => setIsMobileMenuOpen(false)}

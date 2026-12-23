@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
-import { AddBookIcon, CloseIcon, SearchIcon, ShelfIcon } from "@/lib/icons"
+import { AddBookIcon, CloseIcon, SearchIcon } from "@/lib/icons"
 
 interface SearchPaletteProps {
   open: boolean
@@ -13,6 +13,7 @@ interface SearchPaletteProps {
 export default function SearchPalette({ open, onClose }: SearchPaletteProps) {
   const [query, setQuery] = useState("")
   const inputRef = useRef<HTMLInputElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
   const router = useRouter()
 
   useEffect(() => {
@@ -32,8 +33,17 @@ export default function SearchPalette({ open, onClose }: SearchPaletteProps) {
         onClose()
       }
     }
+    const onPointerDown = (event: MouseEvent) => {
+      if (!panelRef.current?.contains(event.target as Node)) {
+        onClose()
+      }
+    }
     window.addEventListener("keydown", onKeyDown)
-    return () => window.removeEventListener("keydown", onKeyDown)
+    document.addEventListener("mousedown", onPointerDown)
+    return () => {
+      window.removeEventListener("keydown", onKeyDown)
+      document.removeEventListener("mousedown", onPointerDown)
+    }
   }, [open, onClose])
 
   if (!open) return null
@@ -47,75 +57,51 @@ export default function SearchPalette({ open, onClose }: SearchPaletteProps) {
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-start justify-center bg-black/65 px-4 pt-[14vh] backdrop-blur-sm animate-fade-in"
+      className="fixed inset-x-4 bottom-6 z-[70] mx-auto max-w-xl animate-slide-up"
       role="dialog"
-      aria-modal="true"
+      aria-modal="false"
       aria-label="Pesquisar na estante"
-      onClick={onClose}
     >
       <div
-        className="w-full max-w-xl overflow-hidden rounded-2xl border border-border bg-wood-panel shadow-2xl animate-slide-up"
-        onClick={(event) => event.stopPropagation()}
+        ref={panelRef}
+        className="overflow-hidden rounded-2xl border border-brass/45 bg-wood-panel/95 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.85)] backdrop-blur-md"
       >
-        <form onSubmit={handleSubmit} className="flex items-center gap-3 border-b border-border-subtle px-4 py-3">
-          <SearchIcon className="h-5 w-5 shrink-0 text-brass" />
+        <form onSubmit={handleSubmit} className="flex items-center gap-3 px-4 py-2.5">
+          <SearchIcon className="h-4 w-4 shrink-0 text-brass" />
           <input
             ref={inputRef}
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Procurar título, autor ou ISBN na estante…"
-            className="!border-0 !bg-transparent !shadow-none !ring-0 w-full py-2 text-base text-text-primary placeholder:text-text-muted focus:!outline-none focus:!shadow-none"
+            placeholder="Procurar título, autor ou ISBN…"
+            className="!border-0 !bg-transparent !shadow-none !ring-0 w-full py-2 text-sm sm:text-base text-text-primary placeholder:text-text-muted focus:!outline-none focus:!shadow-none"
           />
+          <button
+            type="submit"
+            className="inline-flex min-h-[38px] shrink-0 items-center rounded-xl bg-brass px-3.5 text-xs font-semibold text-brass-ink transition hover:bg-brass-light cursor-pointer"
+          >
+            Buscar
+          </button>
           <button
             type="button"
             onClick={onClose}
             aria-label="Fechar pesquisa"
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-text-muted hover:bg-hover hover:text-text-primary cursor-pointer"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-text-muted hover:bg-hover hover:text-text-primary cursor-pointer"
           >
             <CloseIcon className="h-4 w-4" />
           </button>
         </form>
 
-        <div className="p-3 space-y-1.5">
-          <button
-            type="button"
-            onClick={() => {
-              const trimmed = query.trim()
-              onClose()
-              router.push(trimmed ? `/shelf?q=${encodeURIComponent(trimmed)}` : "/shelf")
-            }}
-            className="flex min-h-[44px] w-full items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm text-text-primary hover:bg-hover transition cursor-pointer"
-          >
-            <span className="flex items-center gap-2.5 min-w-0">
-              <ShelfIcon className="h-4 w-4 shrink-0 text-brass" />
-              <span className="truncate">
-                {query.trim()
-                  ? `Procurar “${query.trim()}” na estante`
-                  : "Abrir inventário da estante"}
-              </span>
-            </span>
-            <kbd className="shrink-0 rounded-md border border-border bg-wood-input px-2 py-0.5 font-mono text-[11px] text-text-muted">
-              Enter
-            </kbd>
-          </button>
-
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle bg-wood-deep/70 px-4 py-2 font-mono text-[11px] text-text-muted">
+          <span>Enter busca na estante · ⌘B / Ctrl+B alterna · Esc fecha</span>
           <Link
             href="/books/new"
             onClick={onClose}
-            className="flex min-h-[44px] w-full items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm text-text-secondary hover:bg-hover hover:text-text-primary transition"
+            className="inline-flex items-center gap-1 text-brass-light hover:underline"
           >
-            <span className="flex items-center gap-2.5">
-              <AddBookIcon className="h-4 w-4 shrink-0 text-text-muted" />
-              <span>Catalogar novo volume pelo ISBN ou título</span>
-            </span>
-            <span className="font-mono text-[11px] text-text-muted">/books/new</span>
+            <AddBookIcon className="h-3 w-3" />
+            Procurar ISBN no catálogo
           </Link>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle bg-wood-deep/60 px-4 py-2.5 font-mono text-[11px] text-text-muted">
-          <span>⌘B / Ctrl+B alterna a pesquisa</span>
-          <span>Esc para fechar</span>
         </div>
       </div>
     </div>

@@ -1,3 +1,5 @@
+"use client"
+
 import Link from "next/link"
 import LibrianBrand from "@/components/LibrianBrand"
 import { AwkwardSmileIcon, GithubIcon, MailIcon } from "@/lib/icons"
@@ -76,7 +78,15 @@ export default function AppFooter() {
             <AwkwardSmileIcon className="w-4 h-4 text-brass" />
             <span>Toda estante guarda o rastro de quem a leu.</span>
           </div>
-          <div className="flex items-center gap-6 text-sm text-text-secondary">
+          <div className="flex flex-wrap items-center gap-6 text-sm text-text-secondary">
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new Event("librian:open-search"))}
+              className="font-mono text-[11px] text-text-muted/80 hover:text-brass-light transition cursor-pointer"
+              title="Abrir pesquisa rápida"
+            >
+              ⌘B / Ctrl+B pesquisar
+            </button>
             <span>© 2026 Librian</span>
             <Link href="/privacy" className="hover:text-accent transition-colors duration-200">
               Privacidade
