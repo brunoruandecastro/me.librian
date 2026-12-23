@@ -80,12 +80,14 @@ public class PublicShelfService {
         int safeSize = Math.min(Math.max(size, 1), 50);
         String query = q != null && !q.isBlank() ? q.trim() : null;
 
+        // Spring Data JPA 3.4+ não suporta NullHandling explícito em Criteria Queries (Specification);
+        // no PostgreSQL, ordenação ASC já coloca valores NULL por último (NULLS LAST) por padrão.
         Pageable pageable = PageRequest.of(
                 safePage,
                 safeSize,
                 Sort.by(
-                        Sort.Order.asc("shelfRow").nullsLast(),
-                        Sort.Order.asc("shelfPosition").nullsLast(),
+                        Sort.Order.asc("shelfRow"),
+                        Sort.Order.asc("shelfPosition"),
                         Sort.Order.desc("updatedAt")));
         Page<Book> result = bookRepository.findAll(
                 BookSpecifications.searchFilter(user.getId(), status, shelfId, query),

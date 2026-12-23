@@ -13,6 +13,7 @@ import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.server.ResponseStatusException;
@@ -33,6 +34,7 @@ class BookServiceSecurityTest {
     private UserService userService;
     private BookXlsxAdapter bookXlsxAdapter;
     private Validator validator;
+    private ApplicationEventPublisher eventPublisher;
     private BookService bookService;
 
     @BeforeEach
@@ -42,7 +44,9 @@ class BookServiceSecurityTest {
         userService = mock(UserService.class);
         bookXlsxAdapter = mock(BookXlsxAdapter.class);
         validator = mock(Validator.class);
-        bookService = new BookService(bookRepository, bookMapper, userService, bookXlsxAdapter, validator);
+        eventPublisher = mock(ApplicationEventPublisher.class);
+        bookService = new BookService(
+                bookRepository, bookMapper, userService, bookXlsxAdapter, validator, eventPublisher);
     }
 
     @Test

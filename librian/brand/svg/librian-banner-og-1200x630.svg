@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" fill="none">
+  <rect width="1200" height="630" fill="#14110e"/>
+  <defs>
+    <radialGradient id="glow" cx="50%" cy="35%" r="60%">
+      <stop offset="0%" stop-color="#d4a574" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#14110e" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#glow)"/>
+  <line x1="80" y1="628" x2="1120" y2="628" stroke="#d4a574" stroke-width="4" stroke-opacity="0.5"/>
+  <g transform="translate(320.0 224.2) scale(2.4)">
+    <path d="M9 10C9 8.9 9.9 8 11 8H21L31.5 43H55V48C55 52.42 51.42 56 47 56H11C9.9 56 9 55.1 9 54V10Z" fill="#d4a574"/>
+  <path d="M33 8H47C51.42 8 55 11.58 55 16V38.5H42.15L33 8Z" fill="#f3eadb"/>
+  </g>
+  <text x="507.6" y="329" font-family="Georgia, 'Times New Roman', serif" font-size="112" font-weight="600" letter-spacing="-2.4" fill="#f4eee4">Librian</text>
+  <text x="511.6" y="367" font-family="system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" letter-spacing="6.5" fill="#9e9284">SUA BIBLIOTECA PESSOAL</text>
+  <text x="600" y="574" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="22" fill="#9e9284" fill-opacity="0.85">Organize seu acervo literário físico com curadoria e visibilidade social.</text>
+</svg>

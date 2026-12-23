@@ -1,5 +1,6 @@
 package io.github.brunoruandecastro.librian.controller;
 
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.http.HttpHeaders;
@@ -23,8 +24,12 @@ import io.github.brunoruandecastro.librian.dto.book.BookCreateRequestDTO;
 import io.github.brunoruandecastro.librian.dto.book.BookCreateResponseDTO;
 import io.github.brunoruandecastro.librian.dto.book.BookImportResultDTO;
 import io.github.brunoruandecastro.librian.dto.book.BookReorderRequestDTO;
+import io.github.brunoruandecastro.librian.dto.book.SemanticBookMatchDTO;
+import io.github.brunoruandecastro.librian.dto.book.SemanticIndexStatusDTO;
+import io.github.brunoruandecastro.librian.dto.book.SemanticReindexResultDTO;
 import io.github.brunoruandecastro.librian.dto.common.PageResponseDTO;
 import io.github.brunoruandecastro.librian.enums.BookStatus;
+import io.github.brunoruandecastro.librian.service.BookEmbeddingService;
 import io.github.brunoruandecastro.librian.service.BookService;
 import jakarta.validation.Valid;
 
@@ -36,9 +41,11 @@ public class BookController {
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 
     private final BookService bookService;
+    private final BookEmbeddingService bookEmbeddingService;
 
-    public BookController(BookService bookService) {
+    public BookController(BookService bookService, BookEmbeddingService bookEmbeddingService) {
         this.bookService = bookService;
+        this.bookEmbeddingService = bookEmbeddingService;
     }
 
     @PostMapping
@@ -65,6 +72,24 @@ public class BookController {
     public ResponseEntity<Void> reorderBooks(@Valid @RequestBody BookReorderRequestDTO request) {
         bookService.reorderBooks(request, SecurityUtils.currentUserId());
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/semantic-search")
+    public ResponseEntity<List<SemanticBookMatchDTO>> semanticSearch(
+            @RequestParam String q,
+            @RequestParam(required = false) Integer limit) {
+        return ResponseEntity.ok(
+                bookEmbeddingService.semanticSearch(SecurityUtils.currentUserId(), q, limit));
+    }
+
+    @GetMapping("/semantic-index/status")
+    public ResponseEntity<SemanticIndexStatusDTO> getSemanticIndexStatus() {
+        return ResponseEntity.ok(bookEmbeddingService.getIndexStatus(SecurityUtils.currentUserId()));
+    }
+
+    @PostMapping("/semantic-index/reindex")
+    public ResponseEntity<SemanticReindexResultDTO> reindexSemanticBooks() {
+        return ResponseEntity.ok(bookEmbeddingService.reindexUserBooks(SecurityUtils.currentUserId()));
     }
 
     @GetMapping("/{id}")

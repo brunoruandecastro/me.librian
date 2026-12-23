@@ -82,6 +82,24 @@ A API consulta o Google Books em `/book-suggestions/*` (JWT obrigatório) para p
 
 Configure `GOOGLE_BOOKS_API_KEY` (ou `librian.google-books.api-key`). Sem a key a API pública ainda funciona, com rate limit mais restrito. Veja `.env.example`.
 
+### Spring AI + `pgvector` (busca inteligente do acervo)
+
+O backend usa **Spring AI** com **pgvector** (`pgvector/pgvector:pg15`) para indexar livros, sinopses, prateleiras e anotações pessoais em embeddings de 768 dimensões.
+
+- **Desenvolvimento local (Ollama, custo zero):**
+  ```bash
+  docker compose --profile ai-local up -d db ollama
+  docker compose exec ollama ollama pull nomic-embed-text
+  ```
+- **Produção (Google GenAI / Gemini):**
+  Ative o perfil `prod` (`SPRING_PROFILES_ACTIVE=prod`) e configure `GEMINI_API_KEY` (Google AI Studio). O padrão usa `text-embedding-004` (768 dimensões) e `gemini-2.5-flash`.
+
+| Endpoint | Uso |
+|----------|-----|
+| `GET /books/semantic-search?q=&limit=8` | busca semântica filtrada pelo usuário autenticado |
+| `GET /books/semantic-index/status` | quantidade de livros indexados vs total |
+| `POST /books/semantic-index/reindex` | indexação em lote (backfill) de livros já cadastrados |
+
 ---
 
 ## Licença
