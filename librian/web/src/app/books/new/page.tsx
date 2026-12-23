@@ -2,6 +2,8 @@
 
 import Layout from "@/components/Layout"
 import BookSuggestionSearch from "@/components/BookSuggestionSearch"
+import ExLibrisSeal from "@/components/ExLibrisSeal"
+import TypographicCover from "@/components/TypographicCover"
 import Link from "next/link"
 import { useState } from "react"
 import {
@@ -74,7 +76,7 @@ export default function AddBookPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [activeStep, setActiveStep] = useState(1)
   const [submitError, setSubmitError] = useState<string | null>(null)
-  const [successMessage, setSuccessMessage] = useState<string | null>(null)
+  const [addedTitle, setAddedTitle] = useState<string | null>(null)
   const [suggestionApplied, setSuggestionApplied] = useState(false)
   const [searchResetKey, setSearchResetKey] = useState(0)
 
@@ -85,14 +87,14 @@ export default function AddBookPage() {
       ...filled,
     }))
     setSuggestionApplied(true)
-    setSuccessMessage(null)
+    setAddedTitle(null)
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setIsSubmitting(true)
     setSubmitError(null)
-    setSuccessMessage(null)
+    setAddedTitle(null)
 
     const savedTitle = clip(formData.title, TITLE_MAX)
 
@@ -117,164 +119,189 @@ export default function AddBookPage() {
       setActiveStep(1)
       setSuggestionApplied(false)
       setSearchResetKey((k) => k + 1)
-      setSuccessMessage(`“${savedTitle}” foi adicionado. Pode cadastrar o próximo.`)
+      setAddedTitle(savedTitle)
       setIsSubmitting(false)
       window.scrollTo({ top: 0, behavior: "smooth" })
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "Erro ao criar livro")
+      setSubmitError(err instanceof Error ? err.message : "Erro ao catalogar volume")
       setIsSubmitting(false)
     }
   }
 
   const handleInputChange = (field: string, value: string | number) => {
-    setFormData(prev => ({ ...prev, [field]: value }))
+    setFormData((prev) => ({ ...prev, [field]: value }))
   }
 
   const steps = [
-    { id: 1, title: 'Informações Básicas', icon: BrandIcon },
-    { id: 2, title: 'Avaliação', icon: RatingIcon },
-    { id: 3, title: 'Capa e Anotações', icon: ImageIcon }
+    { id: 1, title: "Ficha catalográfica", icon: BrandIcon },
+    { id: 2, title: "Situação e nota", icon: RatingIcon },
+    { id: 3, title: "Capa e margens", icon: ImageIcon },
+  ]
+
+  const statusOptions = [
+    { value: "unread", label: "Na estante", icon: UnreadIcon },
+    { value: "reading", label: "Lendo agora", icon: ReadingIcon },
+    { value: "read", label: "Lido", icon: ReadIcon },
+    { value: "wishlist", label: "Lista de desejos", icon: WishlistIcon },
   ]
 
   return (
     <Layout>
-      <div className="max-w-4xl mx-auto px-4">
+      <div className="max-w-4xl mx-auto px-4 py-4">
         {/* Header */}
         <div className="mb-8">
           <Link
             href="/"
-            className="inline-flex items-center gap-3 text-text-secondary hover:text-accent transition-all duration-200 mb-6 group"
+            className="inline-flex min-h-[44px] items-center gap-2 font-mono text-xs uppercase tracking-[0.14em] text-text-secondary hover:text-brass-light transition mb-6"
           >
-            <div className="p-2 bg-surface-secondary rounded-xl group-hover:bg-accent-light/10 transition-all duration-200">
-              <ArrowLeft className="w-4 h-4 group-hover:scale-110 transition-transform duration-200" />
-            </div>
-            <span className="font-medium">Voltar para Minha Estante</span>
+            <ArrowLeft className="w-4 h-4" />
+            <span>Voltar para a estante</span>
           </Link>
 
-          <div className="text-center mb-8">
-
-            <h1 className="text-4xl font-serif font-bold text-text-primary mb-3">Novo Livro</h1>
-            <p className="text-lg text-text-secondary max-w-2xl mx-auto">
-              Adicione um novo livro à sua estante pessoal e comece sua próxima aventura literária
+          <div className="mb-8">
+            <p className="font-mono text-xs uppercase tracking-[0.2em] text-brass mb-2">
+              Novo registro · Catálogo
+            </p>
+            <h1 className="text-3xl sm:text-4xl font-serif font-semibold text-text-primary mb-2">
+              Catalogar volume
+            </h1>
+            <p className="text-sm sm:text-base text-text-secondary max-w-2xl">
+              Procure pelo título, autor ou ISBN para preencher a ficha automaticamente, ou registre o exemplar à mão.
             </p>
           </div>
 
+          {addedTitle && (
+            <div className="mb-8">
+              <ExLibrisSeal
+                variant="confirmation"
+                title={`“${addedTitle}” entrou para a estante`}
+                subtitle="A ficha foi guardada na madeira. Pode catalogar o próximo volume quando quiser."
+                action={
+                  <Link
+                    href="/shelf"
+                    className="inline-flex min-h-[44px] items-center rounded-xl bg-brass px-4 py-2 text-xs font-semibold text-brass-ink transition hover:bg-brass-light"
+                  >
+                    Ver na estante →
+                  </Link>
+                }
+              />
+            </div>
+          )}
+
           {/* Progress Steps */}
-          <div className="flex items-center justify-center mb-8">
-            <div className="flex items-center gap-4">
-              {steps.map((step, index) => {
+          <nav aria-label="Etapas do cadastro" className="mb-8">
+            <ol className="grid grid-cols-3 gap-2 rounded-2xl border border-border bg-wood-input p-1.5">
+              {steps.map((step) => {
                 const Icon = step.icon
                 const isActive = activeStep === step.id
                 const isCompleted = activeStep > step.id
-
                 return (
-                  <div key={step.id} className="flex items-center gap-4">
-                    <div className="flex flex-col items-center gap-2">
-                      <div className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-all duration-300 ${isActive
-                        ? 'bg-gradient-to-r from-accent to-accent-dark text-white shadow-lg'
-                        : isCompleted
-                          ? 'bg-gradient-to-r from-emerald-500 to-emerald-600 text-white'
-                          : 'bg-surface-secondary text-text-secondary'
-                        }`}>
-                        <Icon className="w-6 h-6" />
-                      </div>
-                      <span className={`text-sm font-medium ${isActive ? 'text-accent' : isCompleted ? 'text-emerald-600' : 'text-text-secondary'
-                        }`}>
-                        {step.title}
-                      </span>
-                    </div>
-                    {index < steps.length - 1 && (
-                      <div className={`w-16 h-1 rounded-full ${isCompleted ? 'bg-emerald-500' : 'bg-surface-secondary'
-                        }`} />
-                    )}
-                  </div>
+                  <li key={step.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (step.id === 1 || (formData.title && formData.author)) {
+                          setActiveStep(step.id)
+                        }
+                      }}
+                      className={`flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-2 sm:px-4 text-xs sm:text-sm font-medium transition cursor-pointer ${
+                        isActive
+                          ? "bg-brass font-semibold text-brass-ink"
+                          : isCompleted
+                            ? "bg-wood-surface text-brass-light border border-brass/30"
+                            : "text-text-muted hover:text-text-secondary"
+                      }`}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{step.title}</span>
+                    </button>
+                  </li>
                 )
               })}
-            </div>
-          </div>
+            </ol>
+          </nav>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-8">
           {/* Step 1: Basic Information */}
-          <div className={`bg-card border-ultra-subtle rounded-3xl p-8 ${activeStep === 1 ? 'block' : 'hidden'}`}>
-            <div className="flex items-center gap-3 mb-6">
-              <div className="p-3 bg-gradient-to-br from-violet-50 to-violet-100 rounded-xl border border-violet-200">
-                <BrandIcon className="w-6 h-6 text-violet-600" />
+          <div className={`bg-wood-surface border border-border rounded-3xl p-6 sm:p-8 ${activeStep === 1 ? "block" : "hidden"}`}>
+            <div className="flex items-center gap-3 mb-6 border-b border-border-subtle pb-4">
+              <div className="p-2.5 bg-wood-input rounded-xl border border-border text-brass">
+                <BrandIcon className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="text-2xl font-serif font-bold text-text-primary">Informações Básicas</h2>
-                <p className="text-text-secondary">Detalhes principais do livro</p>
+                <h2 className="text-2xl font-serif font-semibold text-text-primary">Ficha catalográfica</h2>
+                <p className="text-sm text-text-secondary">Identificação principal do volume</p>
               </div>
             </div>
 
             <BookSuggestionSearch key={searchResetKey} onSelect={handleSuggestionSelect} />
 
-            {successMessage && (
-              <div className="mb-6 px-4 py-3 rounded-xl border border-emerald-800/40 bg-emerald-900/20 text-sm text-emerald-300">
-                {successMessage}
-              </div>
-            )}
-
             {suggestionApplied && (
-              <div className="mb-6 px-4 py-3 rounded-xl border border-emerald-800/40 bg-emerald-900/20 text-sm text-emerald-300">
-                Metadados preenchidos a partir do catálogo. Revise e ajuste o que precisar.
+              <div className="paper-sheet mb-6 rounded-xl px-4 py-3 font-serif italic text-sm text-paper-ink">
+                Dados trazidos do catálogo. Revise e ajuste o que preferir antes de guardar na estante.
               </div>
             )}
 
-            <div className="grid md:grid-cols-2 gap-6">
+            <div className="grid md:grid-cols-2 gap-5">
               <div>
-                <label className="block text-sm font-semibold mb-3 text-text-primary">Título *</label>
+                <label className="field-label" htmlFor="book-title">Título *</label>
                 <input
+                  id="book-title"
                   type="text"
                   required
                   value={formData.title}
-                  onChange={(e) => handleInputChange('title', e.target.value)}
-                  className="w-full px-4 py-3 bg-surface border border-border-subtle rounded-xl focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent transition-all duration-200"
-                  placeholder="Digite o título do livro"
+                  onChange={(e) => handleInputChange("title", e.target.value)}
+                  className="field-input min-h-[44px]"
+                  placeholder="Digite o título do volume"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-semibold mb-3 text-text-primary">Autor *</label>
+                <label className="field-label" htmlFor="book-author">Autor *</label>
                 <input
+                  id="book-author"
                   type="text"
                   required
                   value={formData.author}
-                  onChange={(e) => handleInputChange('author', e.target.value)}
-                  className="w-full px-4 py-3 bg-surface border border-border-subtle rounded-xl focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent transition-all duration-200"
+                  onChange={(e) => handleInputChange("author", e.target.value)}
+                  className="field-input min-h-[44px]"
                   placeholder="Digite o nome do autor"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-semibold mb-3 text-text-primary">ISBN</label>
+                <label className="field-label font-mono text-xs uppercase tracking-[0.12em]" htmlFor="book-isbn">ISBN</label>
                 <input
+                  id="book-isbn"
                   type="text"
                   value={formData.isbn}
-                  onChange={(e) => handleInputChange('isbn', e.target.value)}
-                  className="w-full px-4 py-3 bg-surface border border-border-subtle rounded-xl focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent transition-all duration-200"
+                  onChange={(e) => handleInputChange("isbn", e.target.value)}
+                  className="field-input min-h-[44px] font-mono"
                   placeholder="978-0-000-00000-0"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-semibold mb-3 text-text-primary">Editora</label>
+                <label className="field-label" htmlFor="book-publisher">Editora</label>
                 <input
+                  id="book-publisher"
                   type="text"
                   value={formData.publisher}
-                  onChange={(e) => handleInputChange('publisher', e.target.value)}
-                  className="w-full px-4 py-3 bg-surface border border-border-subtle rounded-xl focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent transition-all duration-200"
+                  onChange={(e) => handleInputChange("publisher", e.target.value)}
+                  className="field-input min-h-[44px]"
                   placeholder="Nome da editora"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-semibold mb-3 text-text-primary">Ano de Publicação</label>
+                <label className="field-label font-mono text-xs uppercase tracking-[0.12em]" htmlFor="book-year">Ano de publicação</label>
                 <input
+                  id="book-year"
                   type="number"
                   value={formData.year}
-                  onChange={(e) => handleInputChange('year', e.target.value)}
-                  className="w-full px-4 py-3 bg-surface border border-border-subtle rounded-xl focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent transition-all duration-200"
+                  onChange={(e) => handleInputChange("year", e.target.value)}
+                  className="field-input min-h-[44px] font-mono"
                   placeholder="2024"
                   min="1000"
                   max="2030"
@@ -282,49 +309,53 @@ export default function AddBookPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-semibold mb-3 text-text-primary">Número de Páginas</label>
+                <label className="field-label font-mono text-xs uppercase tracking-[0.12em]" htmlFor="book-pages">Páginas</label>
                 <input
+                  id="book-pages"
                   type="number"
                   value={formData.pages}
-                  onChange={(e) => handleInputChange('pages', e.target.value)}
-                  className="w-full px-4 py-3 bg-surface border border-border-subtle rounded-xl focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent transition-all duration-200"
+                  onChange={(e) => handleInputChange("pages", e.target.value)}
+                  className="field-input min-h-[44px] font-mono"
                   placeholder="300"
                   min="1"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-semibold mb-3 text-text-primary">Gênero</label>
+                <label className="field-label" htmlFor="book-genre">Gênero</label>
                 <input
+                  id="book-genre"
                   type="text"
                   value={formData.genre}
-                  onChange={(e) => handleInputChange('genre', e.target.value)}
-                  className="w-full px-4 py-3 bg-surface border border-border-subtle rounded-xl focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent transition-all duration-200"
-                  placeholder="Ficção, biografia…"
+                  onChange={(e) => handleInputChange("genre", e.target.value)}
+                  className="field-input min-h-[44px]"
+                  placeholder="Ficção, ensaio, biografia…"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-semibold mb-3 text-text-primary">Idioma</label>
+                <label className="field-label font-mono text-xs uppercase tracking-[0.12em]" htmlFor="book-language">Idioma</label>
                 <input
+                  id="book-language"
                   type="text"
                   value={formData.language}
-                  onChange={(e) => handleInputChange('language', e.target.value)}
-                  className="w-full px-4 py-3 bg-surface border border-border-subtle rounded-xl focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent transition-all duration-200"
-                  placeholder="pt, en…"
+                  onChange={(e) => handleInputChange("language", e.target.value)}
+                  className="field-input min-h-[44px] font-mono"
+                  placeholder="pt-BR, en…"
                 />
               </div>
             </div>
 
             <div className="mt-6">
-              <label className="block text-sm font-semibold mb-3 text-text-primary">Sinopse</label>
+              <label className="field-label" htmlFor="book-description">Sinopse</label>
               <textarea
+                id="book-description"
                 value={formData.description}
-                onChange={(e) => handleInputChange('description', e.target.value)}
+                onChange={(e) => handleInputChange("description", e.target.value)}
                 rows={4}
                 maxLength={DESCRIPTION_MAX}
-                className="w-full px-4 py-3 bg-surface border border-border-subtle rounded-xl focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent transition-all duration-200 resize-none"
-                placeholder="Breve descrição do livro..."
+                className="paper-sheet w-full rounded-xl p-4 font-serif italic text-sm leading-relaxed text-paper-ink placeholder:text-paper-muted/70 focus:outline-none focus:ring-2 focus:ring-brass resize-none"
+                placeholder="Breve apresentação da obra…"
               />
             </div>
 
@@ -333,116 +364,95 @@ export default function AddBookPage() {
                 type="button"
                 onClick={() => setActiveStep(2)}
                 disabled={!formData.title || !formData.author}
-                className="px-8 py-3 bg-gradient-to-r from-accent to-accent-dark text-white rounded-2xl hover:shadow-lg transition-all duration-200 font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+                className="min-h-[44px] px-7 bg-brass text-brass-ink rounded-xl font-semibold text-sm transition hover:bg-brass-light disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
-                Próximo
+                Continuar →
               </button>
             </div>
           </div>
+
           {/* Step 2: Status and Rating */}
-          <div className={`bg-card border-ultra-subtle rounded-3xl p-8 ${activeStep === 2 ? 'block' : 'hidden'}`}>
-            <div className="flex items-center gap-3 mb-6">
-              <div className="p-3 bg-gradient-to-br from-slate-800/40 to-slate-800/60 rounded-xl border border-slate-700 shadow-sm">
-                <RatingIcon className="w-6 h-6 text-amber-400 fill-current drop-shadow-sm" />
+          <div className={`bg-wood-surface border border-border rounded-3xl p-6 sm:p-8 ${activeStep === 2 ? "block" : "hidden"}`}>
+            <div className="flex items-center gap-3 mb-6 border-b border-border-subtle pb-4">
+              <div className="p-2.5 bg-wood-input rounded-xl border border-border text-brass">
+                <RatingIcon className="w-5 h-5 fill-current" />
               </div>
               <div>
-                <h2 className="text-2xl font-serif font-bold text-text-primary">Status e Avaliação</h2>
-                <p className="text-text-secondary">Como você se relaciona com este livro</p>
+                <h2 className="text-2xl font-serif font-semibold text-text-primary">Situação e avaliação</h2>
+                <p className="text-sm text-text-secondary">Onde este exemplar entra na sua estante</p>
               </div>
             </div>
 
-            <div className={`grid gap-8 ${formData.status === 'read' ? 'lg:grid-cols-2' : 'lg:grid-cols-1'}`}>
+            <div className={`grid gap-8 ${formData.status === "read" ? "lg:grid-cols-2" : "lg:grid-cols-1"}`}>
               <div>
-                <label className="block text-sm font-semibold mb-4 text-text-primary">Status de Leitura</label>
-                <div className="space-y-2">
-                  {[
-                    { value: 'unread', label: 'Não lido', icon: UnreadIcon, color: 'text-slate-400', bgColor: 'bg-slate-800/50', borderColor: 'border-slate-700', hoverBg: 'hover:bg-slate-800/70' },
-                    { value: 'reading', label: 'Lendo agora', icon: ReadingIcon, color: 'text-blue-400', bgColor: 'bg-blue-900/30', borderColor: 'border-blue-800', hoverBg: 'hover:bg-blue-900/50' },
-                    { value: 'read', label: 'Lido', icon: ReadIcon, color: 'text-emerald-400', bgColor: 'bg-emerald-900/30', borderColor: 'border-emerald-800', hoverBg: 'hover:bg-emerald-900/50' },
-                    { value: 'wishlist', label: 'Lista de desejos', icon: WishlistIcon, color: 'text-purple-400', bgColor: 'bg-purple-900/30', borderColor: 'border-purple-800', hoverBg: 'hover:bg-purple-900/50' }
-                  ].map((status) => {
+                <p className="field-label mb-3">Situação de leitura</p>
+                <div className="grid sm:grid-cols-2 gap-2.5">
+                  {statusOptions.map((status) => {
                     const Icon = status.icon
                     const isSelected = formData.status === status.value
                     return (
-                      <label key={status.value} className={`flex items-center gap-3 p-3 border rounded-lg cursor-pointer transition-all duration-200 ${
-                        isSelected
-                          ? `${status.bgColor} ${status.borderColor} shadow-sm`
-                          : `bg-slate-800/20 border-slate-700 ${status.hoverBg} hover:border-slate-600`
-                        }`}>
+                      <label
+                        key={status.value}
+                        className={`flex min-h-[48px] items-center gap-3 p-3.5 border rounded-xl cursor-pointer transition ${
+                          isSelected
+                            ? "bg-brass text-brass-ink border-brass font-semibold"
+                            : "bg-wood-input border-border text-text-secondary hover:border-brass/50 hover:text-text-primary"
+                        }`}
+                      >
                         <input
                           type="radio"
                           name="status"
                           value={status.value}
                           checked={isSelected}
-                          onChange={(e) => handleInputChange('status', e.target.value)}
+                          onChange={(e) => handleInputChange("status", e.target.value)}
                           className="sr-only"
                         />
-                        <div className={`p-1.5 rounded-md transition-all duration-200 ${
-                          isSelected 
-                            ? `${status.bgColor} ${status.borderColor} border` 
-                            : `bg-slate-800/30 border border-slate-700`
-                        }`}>
-                          <Icon className={`w-4 h-4 transition-colors duration-200 ${
-                            isSelected ? status.color : 'text-slate-500'
-                          }`} />
-                        </div>
-                        <span className={`flex-1 font-medium transition-colors duration-200 ${
-                          isSelected ? 'text-slate-200' : 'text-slate-400'
-                        }`}>{status.label}</span>
-                        {isSelected && (
-                          <div className={`w-3 h-3 ${status.bgColor} rounded-full flex items-center justify-center border ${status.borderColor}`}>
-                            <div className={`w-1 h-1 ${status.color.replace('text-', 'bg-')} rounded-full`}></div>
-                          </div>
-                        )}
+                        <Icon className="w-4 h-4 shrink-0" />
+                        <span className="flex-1 text-sm">{status.label}</span>
                       </label>
                     )
                   })}
                 </div>
               </div>
 
-              {/* Avaliação - só aparece quando status é 'read' */}
-              {formData.status === 'read' && (
+              {formData.status === "read" && (
                 <div>
-                  <label className="block text-sm font-semibold mb-4 text-text-primary">Avaliação</label>
-                  <div className="bg-slate-800/30 border border-slate-700 rounded-lg p-4">
-                    <div className="flex items-center justify-center gap-2 mb-4">
+                  <p className="field-label mb-3">Avaliação</p>
+                  <div className="bg-wood-input border border-border rounded-2xl p-5">
+                    <div className="flex items-center justify-center gap-1.5 mb-3">
                       {[1, 2, 3, 4, 5].map((star) => (
                         <button
                           key={star}
                           type="button"
-                          onClick={() => handleInputChange('rating', star)}
-                          className="p-2 hover:scale-110 transition-all duration-200 rounded-lg hover:bg-slate-700/50"
+                          onClick={() => handleInputChange("rating", star)}
+                          aria-label={`${star} de 5 estrelas`}
+                          className="inline-flex h-11 w-11 items-center justify-center rounded-xl hover:bg-wood-surface transition cursor-pointer"
                         >
                           <RatingIcon
-                            className={`w-6 h-6 transition-all duration-200 ${
+                            className={`w-6 h-6 transition ${
                               star <= formData.rating
-                                ? 'text-amber-400 fill-current drop-shadow-sm'
-                                : 'text-slate-500 hover:text-amber-500'
+                                ? "text-brass fill-current"
+                                : "text-border-light hover:text-brass/70"
                             }`}
                           />
                         </button>
                       ))}
                     </div>
                     <div className="text-center">
-                      <p className="text-sm font-medium text-slate-300">
-                        {formData.rating > 0 ? (
-                          <span className="flex items-center justify-center gap-2">
-                            <RatingIcon className="w-4 h-4 text-amber-400 fill-current" />
-                            {formData.rating}/5 estrelas
-                          </span>
-                        ) : (
-                          'Clique nas estrelas para avaliar'
-                        )}
+                      <p className="font-mono text-xs text-text-secondary">
+                        {formData.rating > 0 ? `${formData.rating}/5 estrelas` : "Toque nas estrelas para avaliar"}
                       </p>
                       {formData.rating > 0 && (
-                        <p className="text-xs text-slate-400 mt-1">
-                          {
-                            formData.rating === 1 ? 'Não gostei' :
-                            formData.rating === 2 ? 'Não foi para mim' :
-                            formData.rating === 3 ? 'Gostei' :
-                            formData.rating === 4 ? 'Gostei muito' :
-                            'Uma obra-prima!'
-                          }
+                        <p className="font-serif italic text-xs text-text-muted mt-1">
+                          {formData.rating === 1
+                            ? "Não me conquistou"
+                            : formData.rating === 2
+                              ? "Leitura irregular"
+                              : formData.rating === 3
+                                ? "Boa leitura"
+                                : formData.rating === 4
+                                  ? "Leitura marcante"
+                                  : "Volume indispensável"}
                         </p>
                       )}
                     </div>
@@ -451,123 +461,109 @@ export default function AddBookPage() {
               )}
             </div>
 
-            <div className="flex justify-between mt-8">
+            <div className="flex justify-between gap-3 mt-8">
               <button
                 type="button"
                 onClick={() => setActiveStep(1)}
-                className="px-8 py-3 border border-border-subtle text-text-secondary rounded-2xl hover:bg-surface-secondary transition-all duration-200 font-semibold"
+                className="min-h-[44px] px-6 border border-border text-text-secondary rounded-xl hover:border-brass/50 hover:text-text-primary transition text-sm font-semibold cursor-pointer"
               >
-                Anterior
+                ← Voltar
               </button>
               <button
                 type="button"
                 onClick={() => setActiveStep(3)}
-                className="px-8 py-3 bg-gradient-to-r from-accent to-accent-dark text-white rounded-2xl hover:shadow-lg transition-all duration-200 font-semibold"
+                className="min-h-[44px] px-7 bg-brass text-brass-ink rounded-xl hover:bg-brass-light transition text-sm font-semibold cursor-pointer"
               >
-                Próximo
+                Continuar →
               </button>
             </div>
           </div>
 
           {/* Step 3: Cover and Notes */}
-          <div className={`bg-card border-ultra-subtle rounded-3xl p-8 ${activeStep === 3 ? 'block' : 'hidden'}`}>
-            <div className="flex items-center gap-3 mb-6">
-              <div className="p-3 bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl border border-blue-200">
-                <ImageIcon className="w-6 h-6 text-blue-600" />
+          <div className={`bg-wood-surface border border-border rounded-3xl p-6 sm:p-8 ${activeStep === 3 ? "block" : "hidden"}`}>
+            <div className="flex items-center gap-3 mb-6 border-b border-border-subtle pb-4">
+              <div className="p-2.5 bg-wood-input rounded-xl border border-border text-brass">
+                <ImageIcon className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="text-2xl font-serif font-bold text-text-primary">Capa e Anotações</h2>
-                <p className="text-text-secondary">Personalize sua experiência</p>
+                <h2 className="text-2xl font-serif font-semibold text-text-primary">Capa e margens</h2>
+                <p className="text-sm text-text-secondary">Imagem da capa e suas primeiras anotações</p>
               </div>
             </div>
 
             <div className="space-y-6">
               <div>
-                <label className="block text-sm font-semibold mb-4 text-text-primary">Capa do Livro</label>
-                
-                {/* Preview da capa */}
+                <p className="field-label mb-3">Capa do exemplar</p>
+
                 <div className="flex flex-col lg:flex-row gap-6">
-                  {/* Área de preview */}
-                  <div className="flex-shrink-0">
-                    <div className="w-48 h-64 bg-slate-800/20 border-2 border-dashed border-slate-600 rounded-xl flex flex-col items-center justify-center p-4 transition-all duration-200 hover:border-slate-500 hover:bg-slate-800/30">
+                  <div className="flex-shrink-0 mx-auto lg:mx-0">
+                    <div className="relative w-44 h-64 rounded-xl overflow-hidden border border-border bg-wood-elevated shadow-md">
                       {formData.coverUrl ? (
-                        <div className="relative w-full h-full">
+                        <>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={formData.coverUrl}
                             alt="Pré-visualização da capa"
-                            className="w-full h-full object-cover rounded-lg shadow-md"
-                            onError={(e) => {
-                              e.currentTarget.style.display = 'none'
-                              if (e.currentTarget.nextElementSibling) {
-(e.currentTarget.nextElementSibling as HTMLElement).style.display = 'flex';
-                              }
-                            }}
+                            className="w-full h-full object-cover"
                           />
-                          <div className="hidden w-full h-full flex-col items-center justify-center text-slate-400">
-                            <ImageIcon className="w-12 h-12 mb-2" />
-                            <span className="text-sm text-center">Erro ao carregar imagem</span>
-                          </div>
                           <button
                             type="button"
-                            onClick={() => handleInputChange('coverUrl', '')}
-                            className="absolute -top-2 -right-2 w-6 h-6 bg-red-500 text-white rounded-full flex items-center justify-center text-xs hover:bg-red-600 transition-colors"
+                            onClick={() => handleInputChange("coverUrl", "")}
+                            className="absolute top-2 right-2 h-9 w-9 bg-wood-deep/85 border border-border text-text-primary rounded-full flex items-center justify-center text-sm hover:border-danger hover:text-danger transition cursor-pointer"
                             title="Remover capa"
+                            aria-label="Remover capa"
                           >
                             ×
                           </button>
-                        </div>
+                        </>
                       ) : (
-                        <div className="flex flex-col items-center justify-center text-slate-400 text-center">
-                          <ImageIcon className="w-12 h-12 mb-3" />
-                          <span className="text-sm font-medium mb-1">Nenhuma capa selecionada</span>
-                          <span className="text-xs text-slate-500">Cole uma URL de capa no campo abaixo</span>
-                        </div>
+                        <TypographicCover
+                          title={formData.title || "Novo volume"}
+                          author={formData.author || "Autor"}
+                          year={formData.year ? Number(formData.year) : undefined}
+                          pages={formData.pages ? Number(formData.pages) : undefined}
+                          size="md"
+                        />
                       )}
                     </div>
                   </div>
 
-                  {/* Opções de capa */}
                   <div className="flex-1 space-y-4">
-                    <div className="p-4 bg-slate-800/20 border border-slate-700 rounded-lg">
+                    <div className="p-4 bg-wood-input border border-border rounded-xl">
                       <div className="flex items-center gap-3 mb-3">
-                        <div className="p-2 bg-blue-900/30 rounded-lg">
-                          <SearchIcon className="w-4 h-4 text-blue-400" />
+                        <div className="p-2 bg-wood-surface border border-border rounded-lg text-text-secondary">
+                          <SearchIcon className="w-4 h-4" />
                         </div>
                         <div>
-                          <h4 className="text-sm font-semibold text-slate-200">URL da capa</h4>
-                          <p className="text-xs text-slate-400">Use um link direto para a imagem da capa</p>
+                          <h4 className="text-sm font-semibold text-text-primary">URL da capa</h4>
+                          <p className="text-xs text-text-muted">Cole o endereço direto da imagem, ou deixe vazio para usar capa tipográfica</p>
                         </div>
                       </div>
                       <input
                         type="url"
                         value={formData.coverUrl}
-                        onChange={(e) => handleInputChange('coverUrl', e.target.value)}
-                        placeholder="https://..."
-                        className="w-full px-3 py-2 bg-slate-800/30 border border-slate-600 rounded-lg text-sm text-slate-200"
+                        onChange={(e) => handleInputChange("coverUrl", e.target.value)}
+                        placeholder="https://…"
+                        className="field-input min-h-[44px] font-mono text-xs"
                       />
                     </div>
 
-                    {/* Upload manual (placeholder para futura implementação) */}
-                    <div className="p-4 bg-slate-800/20 border border-slate-700 rounded-lg">
+                    <div className="p-4 bg-wood-input border border-border rounded-xl opacity-75">
                       <div className="flex items-center gap-3 mb-3">
-                        <div className="p-2 bg-purple-900/30 rounded-lg">
-                          <UploadIcon className="w-4 h-4 text-purple-400" />
+                        <div className="p-2 bg-wood-surface border border-border rounded-lg text-text-muted">
+                          <UploadIcon className="w-4 h-4" />
                         </div>
                         <div>
-                          <h4 className="text-sm font-semibold text-slate-200">Upload personalizado</h4>
-                          <p className="text-xs text-slate-400">Envie sua própria imagem da capa</p>
+                          <h4 className="text-sm font-semibold text-text-secondary">Envio de arquivo</h4>
+                          <p className="text-xs text-text-muted">JPG ou PNG até 2MB (em breve)</p>
                         </div>
                       </div>
                       <button
                         type="button"
                         disabled
-                        className="w-full p-3 border-2 border-dashed border-slate-600 rounded-lg text-slate-400 hover:border-slate-500 hover:text-slate-300 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="w-full min-h-[44px] p-3 border border-dashed border-border rounded-xl text-text-muted text-xs font-mono disabled:cursor-not-allowed"
                       >
-                        <div className="flex flex-col items-center gap-2">
-                          <UploadIcon className="w-5 h-5" />
-                          <span className="text-sm">Clique para fazer upload</span>
-                          <span className="text-xs text-slate-500">JPG, PNG até 2MB (Em breve)</span>
-                        </div>
+                        Upload personalizado indisponível no momento
                       </button>
                     </div>
                   </div>
@@ -575,53 +571,44 @@ export default function AddBookPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-semibold mb-4 text-text-primary">Minhas Anotações</label>
-                <div className="p-4 bg-slate-800/20 border border-slate-700 rounded-lg">
-                  <div className="flex items-center gap-3 mb-3">
-                    <div className="p-2 bg-green-900/30 rounded-lg">
-                      <NotesIcon className="w-4 h-4 text-green-400" />
-                    </div>
-                    <div>
-                      <h4 className="text-sm font-semibold text-slate-200">Anotações Pessoais</h4>
-                      <p className="text-xs text-slate-400">Suas reflexões, citações favoritas ou até um resumo...</p>
-                    </div>
-                  </div>
-                  <textarea
-                    value={formData.notes}
-                    onChange={(e) => handleInputChange('notes', e.target.value)}
-                    rows={4}
-                    className="w-full px-3 py-2 bg-slate-800/30 border border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent transition-all duration-200 resize-none text-sm text-slate-200 placeholder:text-slate-500"
-                    placeholder="'Mudou minha perspectiva sobre...', 'Personagem principal me lembrou de...', 'Frases marcantes: ...', "
-                  />
+                <div className="flex items-center gap-2 mb-3">
+                  <NotesIcon className="w-4 h-4 text-brass" />
+                  <label className="field-label !mb-0" htmlFor="book-notes">
+                    Anotações de leitura
+                  </label>
                 </div>
+                <textarea
+                  id="book-notes"
+                  value={formData.notes}
+                  onChange={(e) => handleInputChange("notes", e.target.value)}
+                  rows={4}
+                  className="paper-sheet w-full rounded-2xl p-5 font-serif italic text-base leading-relaxed text-paper-ink placeholder:text-paper-muted/70 focus:outline-none focus:ring-2 focus:ring-brass resize-none"
+                  placeholder="Citações marcantes, dedicatória, data de compra ou primeiras impressões…"
+                />
               </div>
             </div>
 
             {submitError && (
-              <div className="mt-6 p-4 rounded-xl bg-red-50 text-red-700 border border-red-200 text-sm">
+              <div className="mt-6 p-4 rounded-xl bg-danger-light text-danger border border-danger/30 text-sm">
                 {submitError}
               </div>
             )}
 
-            <div className="flex justify-between mt-8">
+            <div className="flex justify-between gap-3 mt-8">
               <button
                 type="button"
                 onClick={() => setActiveStep(2)}
-                className="px-8 py-3 border border-border-subtle text-text-secondary rounded-2xl hover:bg-surface-secondary transition-all duration-200 font-semibold"
+                className="min-h-[44px] px-6 border border-border text-text-secondary rounded-xl hover:border-brass/50 hover:text-text-primary transition text-sm font-semibold cursor-pointer"
               >
-                Anterior
+                ← Voltar
               </button>
               <button
                 type="submit"
                 disabled={isSubmitting || !formData.title || !formData.author}
-                className="group relative px-8 py-3 bg-gradient-to-r from-accent to-accent-dark text-white rounded-2xl hover:shadow-xl hover:scale-105 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed font-semibold flex items-center gap-2 transform active:scale-95 overflow-hidden cursor-pointer"
+                className="inline-flex min-h-[44px] items-center gap-2 px-7 bg-brass text-brass-ink rounded-xl hover:bg-brass-light transition text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
-                <div className="absolute inset-0 bg-gradient-to-r from-yellow-400/10 to-orange-400/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
-                <span className="relative z-10">{isSubmitting ? 'Adicionando...' : 'Adicionar Livro'}</span>
-                {!isSubmitting && <AddBookIcon className="w-4 h-4 group-hover:scale-110 transition-transform duration-300 relative z-10" />}
-                {isSubmitting && (
-                  <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin relative z-10"></div>
-                )}
+                <span>{isSubmitting ? "Guardando na estante…" : "Guardar na estante"}</span>
+                {!isSubmitting && <AddBookIcon className="w-4 h-4" />}
               </button>
             </div>
           </div>
